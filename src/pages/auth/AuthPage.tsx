@@ -140,18 +140,19 @@ export const AuthPage: React.FC = () => {
         </div>
 
         <div className="relative z-10 p-8 lg:p-12 max-w-xl">
-          <h1 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]">
+          <h2 className="font-display text-3xl lg:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]">
             Structured court registry and office administration
-          </h1>
+          </h2>
           <p className="text-sm lg:text-base text-slate-200 mt-4 leading-relaxed">
             Unified record keeping for CourtDairy, VolumnBook, and JusticeSchedule with
-            server-side serial numbering, DD-MM-YYYY formatting, audit trails, printable
-            A4 reports, and role-based access control.
+            server-side serial numbering, DD-MM-YYYY formatting, audit trails, and role-based access control.
           </p>
           <div className="mt-8 pt-6 border-t border-white/20 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-200">
             <span>{setupCourtName}</span>
             <span aria-hidden="true">·</span>
             <span>{setupDivisionName}</span>
+            <hr className="w-full border-white/20 my-1" />
+            <p className="text-xs text-slate-100 dark:text-slate-500">Develop by: Mohamamd Faruk Hossain, Contact: +8801726427751.</p>
           </div>
         </div>
       </div>
@@ -443,7 +444,7 @@ export const AuthPage: React.FC = () => {
 
         <p className="text-xs text-slate-400 dark:text-slate-500">
           CMS-System · Secured with hashed credentials and role-based access control.
-        </p>
+        </p>                        
       </div>
     </div>
   );

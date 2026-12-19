@@ -1,0 +1,6 @@
+{
+  "name": "CMS-System — Court Management System",
+  "description": "Full-stack Court Management System for CourtDairy, VolumnBook, JusticeSchedule, reporting, audit logs, role-based access control, and database backup administration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

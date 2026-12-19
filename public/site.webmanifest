@@ -1,0 +1,16 @@
+{
+  "name": "CMS-System — Court Management System",
+  "short_name": "CMS-System",
+  "description": "Court Management System for CourtDairy, VolumnBook, JusticeSchedule, reporting, audit logs, and database backup administration.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0b4482",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

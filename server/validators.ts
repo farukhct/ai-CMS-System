@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import { isIsoDate, parseAnyDateToIso } from '../src/shared/dates.ts';
+
+const isoDateRequired = z
+  .string()
+  .trim()
+  .transform((v) => parseAnyDateToIso(v))
+  .refine((v) => v !== '' && isIsoDate(v), {
+    message: 'Please enter a valid date (DD-MM-YYYY or YYYY-MM-DD).',
+  });
+
+const isoDateOptional = z
+  .string()
+  .optional()
+  .default('')
+  .transform((v) => {
+    const trimmed = (v || '').trim();
+    if (!trimmed) return '';
+    return parseAnyDateToIso(trimmed) || '__INVALID__';
+  })
+  .refine((v) => v === '' || (v !== '__INVALID__' && isIsoDate(v)), {
+    message: 'Please enter a valid date (DD-MM-YYYY or YYYY-MM-DD).',
+  });
+
+const timeSchema = z
+  .string()
+  .trim()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be in HH:MM 24-hour format.');
+
+export const setupAdminSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters.').max(120),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3, 'Username must be at least 3 characters.')
+    .max(40)
+    .regex(/^[a-z0-9._-]+$/, 'Username may contain letters, numbers, dots, underscores, and hyphens.'),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(150),
+  password: z.string().min(8, 'Password must be at least 8 characters.').max(128),
+});
+
+export const loginSchema = z.object({
+  identifier: z.string().trim().min(1, 'Username or email is required.').max(150),
+  password: z.string().min(1, 'Password is required.').max(128),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required.'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters.').max(128),
+});
+
+export const forgotPasswordSchema = z.object({
+  identifier: z.string().trim().min(1, 'Username or email is required.').max(150),
+});
+
+export const courtDairySchema = z.object({
+  caseDate: isoDateRequired,
+  caseNumber: z.string().trim().min(1, 'Case Number is required.').max(120),
+  result: z.string().trim().min(1, 'Result is required.').max(120),
+  dairyDate: isoDateRequired,
+  description: z.string().trim().max(4000).optional().default(''),
+  remarks: z.string().trim().max(2000).optional().default(''),
+  allowDuplicate: z.boolean().optional().default(false),
+});
+
+export const volumeBookSchema = z.object({
+  caseNo: z.string().trim().min(1, 'Case No is required.').max(120),
+  result: z.string().trim().max(120).optional().default(''),
+  judgementDate: isoDateOptional,
+  draftDate: isoDateOptional,
+  finalDate: isoDateOptional,
+  sentDate: isoDateOptional,
+  remarks: z.string().trim().max(2000).optional().default(''),
+  justiceName: z.string().trim().max(160).optional().default(''),
+  allowDuplicate: z.boolean().optional().default(false),
+});
+
+export const justiceScheduleSchema = z.object({
+  scheduleDate: isoDateRequired,
+  scheduleTime: timeSchema,
+  venue: z.string().trim().min(1, 'Venue is required.').max(200),
+  description: z.string().trim().min(1, 'Description is required.').max(4000),
+  remarks: z.string().trim().max(2000).optional().default(''),
+});
+
+export const createUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(3)
+    .max(40)
+    .regex(/^[a-z0-9._-]+$/, 'Username may contain letters, numbers, dots, underscores, and hyphens.'),
+  email: z.string().trim().toLowerCase().email().max(150),
+  password: z.string().min(8).max(128),
+  roleId: z.number().int().min(1).max(4),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const updateUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().toLowerCase().email().max(150).optional(),
+  roleId: z.number().int().min(1).max(4).optional(),
+  isActive: z.boolean().optional(),
+  resetPassword: z.string().min(8).max(128).optional(),
+});
+
+export const settingsSchema = z.object({
+  courtName: z.string().trim().min(2).max(160),
+  divisionName: z.string().trim().min(2).max(160),
+  address: z.string().trim().max(240),
+  timeFormat: z.enum(['12h', '24h']),
+  sessionTimeoutHours: z.number().int().min(1).max(168),
+  serialPrefixCourtDairy: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9]+$/),
+  serialPrefixVolumeBook: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9]+$/),
+  serialPrefixJusticeSchedule: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9]+$/),
+  enforceVolumeDateSequence: z.boolean(),
+});
+
+export const updateRolePermissionsSchema = z.object({
+  description: z.string().trim().min(2).max(300).optional(),
+  permissions: z.array(z.string().trim().min(1)).min(1),
+});

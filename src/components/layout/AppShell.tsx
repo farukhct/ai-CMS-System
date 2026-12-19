@@ -3,6 +3,7 @@ import {
   Bell,
   BookOpenCheck,
   CalendarClock,
+  ChevronDown,
   ChevronRight,
   DatabaseBackup,
   FileBarChart2,
@@ -208,38 +209,33 @@ export const AppShell: React.FC<AppShellProps> = ({
     const showLabels = isMobileDrawer || !collapsed;
     return (
       <div className="flex flex-col h-full">
-        {/* Brand */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        {/* Brand Header */}
+        <div className={`flex items-center h-[70px] px-5 shrink-0 ${showLabels ? 'justify-between' : 'justify-center px-3'}`}>
           <button
             type="button"
             onClick={() => {
               onNavigate('dashboard');
               setMobileOpen(false);
             }}
-            className="flex items-center gap-2.5 min-w-0 text-left"
+            className="flex items-center gap-3 min-w-0 text-left group"
           >
-            <div className="w-9 h-9 rounded-full bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-100 dark:border-brand-500/20 p-0.5 flex items-center justify-center shrink-0">
               {!sealFailed ? (
                 <img
                   src={CMS_EMBLEM_IMG}
                   alt="CMS-System seal"
                   referrerPolicy="no-referrer"
                   onError={() => setSealFailed(true)}
-                  className="w-full h-full rounded-full object-contain"
+                  className="w-full h-full rounded-[10px] object-contain"
                 />
               ) : (
-                <Scale className="w-5 h-5 text-brand-700" />
+                <Scale className="w-5 h-5 text-brand-600 dark:text-brand-200" />
               )}
             </div>
             {showLabels && (
-              <div className="min-w-0">
-                <p className="font-display font-bold text-base tracking-tight text-slate-900 dark:text-white leading-none truncate">
-                  CMS-System
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
-                  Court Management
-                </p>
-              </div>
+              <span className="font-display font-bold text-[19px] tracking-tight text-[#2a3547] dark:text-white leading-none truncate">
+                CMS-System
+              </span>
             )}
           </button>
           {isMobileDrawer && (
@@ -254,11 +250,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Primary navigation">
+        {/* Navigation Groups */}
+        <nav className="flex-1 overflow-y-auto px-4 py-3 space-y-6" aria-label="Primary navigation">
           <div>
             {showLabels && (
-              <p className="px-3 mb-2 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              <p className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
                 Main Registry
               </p>
             )}
@@ -275,13 +271,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                         setMobileOpen(false);
                       }}
                       title={!showLabels ? item.label : undefined}
-                      className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                      className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${
                         active
-                          ? 'bg-brand-700 text-white'
-                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                      } ${!showLabels ? 'justify-center' : ''}`}
+                          ? 'bg-brand-600 text-white shadow-[0_4px_12px_rgba(69,112,234,0.28)]'
+                          : 'text-[#2a3547] dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-500/10 dark:hover:text-brand-100'
+                      } ${!showLabels ? 'justify-center px-2.5' : ''}`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
+                      <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                       {showLabels && <span className="truncate">{item.label}</span>}
                     </button>
                   </li>
@@ -293,7 +289,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {visibleAdmin.length > 0 && (
             <div>
               {showLabels && (
-                <p className="px-3 mb-2 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                <p className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
                   Administration
                 </p>
               )}
@@ -310,13 +306,13 @@ export const AppShell: React.FC<AppShellProps> = ({
                           setMobileOpen(false);
                         }}
                         title={!showLabels ? item.label : undefined}
-                        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+                        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${
                           active
-                            ? 'bg-brand-700 text-white'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                        } ${!showLabels ? 'justify-center' : ''}`}
+                            ? 'bg-brand-600 text-white shadow-[0_4px_12px_rgba(69,112,234,0.28)]'
+                            : 'text-[#2a3547] dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-500/10 dark:hover:text-brand-100'
+                        } ${!showLabels ? 'justify-center px-2.5' : ''}`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" />
+                        <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                         {showLabels && <span className="truncate">{item.label}</span>}
                       </button>
                     </li>
@@ -327,43 +323,55 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
         </nav>
 
-        {/* Bottom Logout & Collapse */}
-        <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-1 shrink-0">
-          {!isMobileDrawer && (
+        {/* Bottom User Card (TailwindAdmin Signature) */}
+        <div className="p-4 shrink-0">
+          {showLabels ? (
+            <div className="rounded-xl bg-brand-50/90 dark:bg-slate-800/80 p-3 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-brand-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                  {(user?.fullName || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#2a3547] dark:text-white truncate">
+                    {user?.fullName}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {user?.roleName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="p-2 rounded-lg text-brand-700 dark:text-brand-200 hover:bg-white dark:hover:bg-slate-700 transition-colors shrink-0"
+                title="Logout"
+                aria-label="Logout"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${
-                !showLabels ? 'justify-center' : ''
-              }`}
-              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => logout()}
+              className="w-full flex items-center justify-center rounded-lg p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+              title="Logout"
+              aria-label="Logout"
             >
-              {collapsed ? <PanelLeftOpen className="w-4 h-4 shrink-0" /> : <PanelLeftClose className="w-4 h-4 shrink-0" />}
-              {showLabels && <span>Collapse Sidebar</span>}
+              <LogOut className="w-[18px] h-[18px]" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => logout()}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors ${
-              !showLabels ? 'justify-center' : ''
-            }`}
-            title="Logout"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {showLabels && <span>Logout</span>}
-          </button>
         </div>
       </div>
     );
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex bg-[#f6f8fb] dark:bg-[#0b1120] text-[#2a3547] dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside
-        className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-[width] duration-200 ${
-          collapsed ? 'w-[72px]' : 'w-[252px]'
+        className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white dark:bg-[#11192c] border-r border-slate-200/80 dark:border-slate-800/80 transition-[width] duration-200 ${
+          collapsed ? 'w-[76px]' : 'w-[260px]'
         }`}
       >
         {renderSidebarContent(false)}
@@ -372,8 +380,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-slate-950/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 w-[264px] max-w-[85vw] bg-white dark:bg-slate-900 h-full shadow-2xl border-r border-slate-200 dark:border-slate-800">
+          <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-[1px]" onClick={() => setMobileOpen(false)} />
+          <aside className="relative z-10 w-[264px] max-w-[85vw] bg-white dark:bg-[#11192c] h-full shadow-2xl border-r border-slate-200 dark:border-slate-800">
             {renderSidebarContent(true)}
           </aside>
         </div>
@@ -382,72 +390,71 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Header */}
-        <header className="no-print sticky top-0 z-30 h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="no-print sticky top-0 z-30 h-[70px] bg-white/95 dark:bg-[#11192c]/95 backdrop-blur-sm border-b border-slate-200/80 dark:border-slate-800/80 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="lg:hidden p-2 -ml-1 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-slate-800 transition-colors"
               aria-label="Open navigation menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="min-w-0">
-              <h1 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-white leading-tight truncate">
-                {pageMeta.title}
-              </h1>
-              <div className="hidden sm:flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                <span>CMS-System</span>
-                <ChevronRight className="w-3 h-3" />
-                <span className="truncate">{pageMeta.breadcrumb}</span>
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              className="hidden lg:inline-flex p-2 -ml-1 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-slate-800 transition-colors"
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {collapsed ? <PanelLeftOpen className="w-[18px] h-[18px]" /> : <PanelLeftClose className="w-[18px] h-[18px]" />}
+            </button>
+
+            {/* Quick Global Search Bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onGlobalSearchSubmit(globalSearchQuery);
+              }}
+              className="hidden md:flex items-center w-[280px] lg:w-[340px] ml-1"
+            >
+              <div className="relative w-full">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={globalSearchQuery}
+                  onChange={(e) => onGlobalSearchChange(e.target.value)}
+                  placeholder="Search cases, serial no, justice..."
+                  aria-label="Global search"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-[#f6f8fb] dark:bg-slate-900/70 pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
+                />
               </div>
-            </div>
+            </form>
           </div>
 
-          {/* Global Search Input */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onGlobalSearchSubmit(globalSearchQuery);
-            }}
-            className="hidden md:flex items-center flex-1 max-w-sm lg:max-w-md mx-2"
-          >
-            <div className="relative w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={globalSearchQuery}
-                onChange={(e) => onGlobalSearchChange(e.target.value)}
-                placeholder="Search cases, serial no, justice, venue..."
-                aria-label="Global search"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
-              />
-            </div>
-          </form>
-
-          {/* Right Header Controls */}
+          {/* Right Header Utilities */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="hidden xl:inline text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 pr-2 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+            <span className="hidden xl:inline text-xs tabular-nums text-slate-500 dark:text-slate-400 pr-3 mr-1 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
               {nowText}
             </span>
 
             <button
               type="button"
               onClick={() => onNavigate('search')}
-              className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="md:hidden p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-slate-800"
               aria-label="Global search"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-[18px] h-[18px]" />
             </button>
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-slate-800 transition-colors"
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Dark mode' : 'Light mode'}
             >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              {theme === 'light' ? <Moon className="w-[18px] h-[18px]" /> : <Sun className="w-[18px] h-[18px]" />}
             </button>
 
             {/* Notifications */}
@@ -458,31 +465,36 @@ export const AppShell: React.FC<AppShellProps> = ({
                   setNotifOpen((v) => !v);
                   loadNotifications();
                 }}
-                className="relative p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="relative p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-slate-800 transition-colors"
                 aria-label="Registry reminders"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-[18px] h-[18px]" />
                 {totalAlerts > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-700 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
                     {totalAlerts > 99 ? '99+' : totalAlerts}
                   </span>
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-3 space-y-2 z-50">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white px-1">
-                    Registry Reminders
-                  </p>
+                <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162036] shadow-xl p-3 space-y-1.5 z-50">
+                  <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <p className="text-xs font-semibold text-[#2a3547] dark:text-white">
+                      Registry Reminders
+                    </p>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      {totalAlerts} total
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setNotifOpen(false);
                       onNavigate('justice-schedule');
                     }}
-                    className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs flex items-center justify-between"
+                    className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-brand-50/70 dark:hover:bg-slate-800 text-xs flex items-center justify-between transition-colors"
                   >
                     <span className="text-slate-600 dark:text-slate-300">Today&apos;s Schedules</span>
-                    <span className="font-mono font-semibold tabular-nums text-brand-700 dark:text-brand-200">
+                    <span className="font-semibold tabular-nums text-brand-700 dark:text-brand-200">
                       {notifData.todaySchedules}
                     </span>
                   </button>
@@ -492,10 +504,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setNotifOpen(false);
                       onNavigate('volume-book');
                     }}
-                    className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs flex items-center justify-between"
+                    className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-brand-50/70 dark:hover:bg-slate-800 text-xs flex items-center justify-between transition-colors"
                   >
                     <span className="text-slate-600 dark:text-slate-300">VolumnBook Draft Pending</span>
-                    <span className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                    <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">
                       {notifData.pendingDraftCount}
                     </span>
                   </button>
@@ -505,10 +517,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setNotifOpen(false);
                       onNavigate('volume-book');
                     }}
-                    className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs flex items-center justify-between"
+                    className="w-full text-left rounded-lg px-2.5 py-2 hover:bg-brand-50/70 dark:hover:bg-slate-800 text-xs flex items-center justify-between transition-colors"
                   >
                     <span className="text-slate-600 dark:text-slate-300">VolumnBook Final Pending</span>
-                    <span className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                    <span className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">
                       {notifData.pendingFinalCount}
                     </span>
                   </button>
@@ -521,55 +533,74 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 pl-2 pr-2.5 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                aria-label="Account menu"
               >
-                <div className="w-6 h-6 rounded-md bg-brand-700 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-brand-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
                   {(user?.fullName || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div className="hidden sm:block text-left leading-none max-w-[130px]">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                  <p className="text-xs font-semibold text-[#2a3547] dark:text-white truncate">
                     {user?.fullName}
                   </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     {user?.roleName}
                   </p>
                 </div>
+                <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-slate-400 shrink-0" />
               </button>
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl py-2 z-50">
-                  <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162036] shadow-xl py-2 z-50">
+                  <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
+                    <p className="text-sm font-semibold text-[#2a3547] dark:text-white truncate">
                       {user?.fullName}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {user?.email}
                     </p>
-                    <p className="text-[11px] text-brand-700 dark:text-brand-200 font-medium mt-0.5">
+                    <p className="text-xs text-brand-700 dark:text-brand-200 font-medium mt-1">
                       {user?.roleName}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      setPwOpen(true);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
-                  >
-                    <KeyRound className="w-4 h-4 text-slate-400" />
-                    <span>Change Password</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      logout();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>Logout</span>
-                  </button>
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setPwOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-[#2a3547] dark:text-slate-200 hover:bg-brand-50/70 dark:hover:bg-slate-800 transition-colors"
+                    >
+                      <KeyRound className="w-4 h-4 text-slate-400" />
+                      <span>Change Password</span>
+                    </button>
+                    {hasPermission('settings.manage') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          onNavigate('settings');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-[#2a3547] dark:text-slate-200 hover:bg-brand-50/70 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <Settings className="w-4 h-4 text-slate-400" />
+                        <span>Settings</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800 px-3 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        logout();
+                      }}
+                      className="w-full flex items-center justify-center gap-2 rounded-lg border border-brand-200 dark:border-slate-700 px-3 py-2 text-sm font-medium text-brand-700 dark:text-brand-200 hover:bg-brand-600 hover:text-white hover:border-brand-600 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Logout</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -577,11 +608,25 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Main Content Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto">
+          {activePage !== 'dashboard' && (
+            <div className="no-print mb-5 rounded-xl bg-brand-50/80 dark:bg-[#162036] border border-brand-100/80 dark:border-slate-800 px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h1 className="font-display text-lg font-semibold text-[#2a3547] dark:text-white leading-tight">
+                  {pageMeta.title}
+                </h1>
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <span>CMS-System</span>
+                  <ChevronRight className="w-3 h-3" />
+                  <span>{pageMeta.breadcrumb}</span>
+                </div>
+              </div>
+            </div>
+          )}
           {children}
         </main>
 
-        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-6 py-3 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
+        <footer className="no-print border-t border-slate-200/80 dark:border-slate-800/80 px-6 py-3.5 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
           <span>
             {settings.courtName} · {settings.divisionName}
           </span>
@@ -612,7 +657,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="submit"
               form="cms-change-password-form"
               disabled={pwBusy}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
             >
               {pwBusy ? 'Updating...' : 'Update Password'}
             </button>
@@ -630,7 +675,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
           <div>
@@ -644,7 +689,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
           <div>
@@ -658,7 +703,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               minLength={8}
               value={confirmNewPassword}
               onChange={(e) => setConfirmNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
         </form>

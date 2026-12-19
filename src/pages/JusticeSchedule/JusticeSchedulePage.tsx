@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowUpDown,
   CalendarClock,
+  Copy,
   Eye,
   Pencil,
   Plus,
@@ -19,6 +20,7 @@ import {
   getTodayIso,
 } from '../../shared/dates';
 import type { JusticeScheduleRecord, PaginatedResponse } from '../../shared/types';
+import { ActionMessage, type ActionMessageState } from '../../components/common/ActionMessage';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DateField } from '../../components/common/DateField';
@@ -66,12 +68,13 @@ export const JusticeSchedulePage: React.FC = () => {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<JusticeScheduleRecord | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm());
+  const [entries, setEntries] = useState<FormState[]>([emptyForm()]);
   const [saving, setSaving] = useState(false);
   const [viewing, setViewing] = useState<JusticeScheduleRecord | null>(null);
   const [deleting, setDeleting] = useState<JusticeScheduleRecord | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [printMode, setPrintMode] = useState<'table' | 'record'>('table');
+  const [statusMessage, setStatusMessage] = useState<ActionMessageState | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -121,22 +124,57 @@ export const JusticeSchedulePage: React.FC = () => {
     }
   };
 
+  const notify = (text: string, type: ActionMessageState['type']) => {
+    setStatusMessage({ type, text });
+    showToast(text, type);
+  };
+
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm());
+    setEntries([emptyForm()]);
     setFormOpen(true);
   };
 
   const openEdit = (rec: JusticeScheduleRecord) => {
     setEditing(rec);
-    setForm({
-      scheduleDate: rec.scheduleDate,
-      scheduleTime: rec.scheduleTime,
-      venue: rec.venue,
-      description: rec.description,
-      remarks: rec.remarks,
-    });
+    setEntries([
+      {
+        scheduleDate: rec.scheduleDate,
+        scheduleTime: rec.scheduleTime,
+        venue: rec.venue,
+        description: rec.description,
+        remarks: rec.remarks,
+      },
+    ]);
     setFormOpen(true);
+  };
+
+  const updateEntry = (idx: number, patch: Partial<FormState>) => {
+    setEntries((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  };
+
+  const addEntryRow = () => {
+    if (entries.length >= 50) {
+      showToast('Maximum 50 schedule entries can be added in one batch.', 'warning');
+      return;
+    }
+    setEntries((prev) => [...prev, emptyForm()]);
+  };
+
+  const duplicateEntryRow = (idx: number) => {
+    if (entries.length >= 50) {
+      showToast('Maximum 50 schedule entries can be added in one batch.', 'warning');
+      return;
+    }
+    setEntries((prev) => {
+      const next = [...prev];
+      next.splice(idx + 1, 0, { ...prev[idx] });
+      return next;
+    });
+  };
+
+  const removeEntryRow = (idx: number) => {
+    setEntries((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
   };
 
   const submitForm = async (e: React.FormEvent) => {
@@ -146,15 +184,22 @@ export const JusticeSchedulePage: React.FC = () => {
       if (editing) {
         await apiFetch(`/api/justice-schedule/${editing.id}`, {
           method: 'PUT',
-          body: JSON.stringify(form),
+          body: JSON.stringify(entries[0]),
         });
-        showToast(`Updated ${editing.serialNo}.`, 'success');
-      } else {
+        notify(`JusticeSchedule entry ${editing.serialNo} updated successfully.`, 'success');
+      } else if (entries.length === 1) {
         const created = await apiFetch<JusticeScheduleRecord>('/api/justice-schedule', {
           method: 'POST',
-          body: JSON.stringify(form),
+          body: JSON.stringify(entries[0]),
         });
-        showToast(`Created JusticeSchedule ${created.serialNo}.`, 'success');
+        notify(`JusticeSchedule entry ${created.serialNo} added successfully.`, 'success');
+      } else {
+        const res = await apiFetch<{ count: number; created: JusticeScheduleRecord[] }>('/api/justice-schedule/bulk', {
+          method: 'POST',
+          body: JSON.stringify({ records: entries }),
+        });
+        const serials = res.created.map((r) => r.serialNo).join(', ');
+        notify(`Added ${res.count} JusticeSchedule entries successfully (${serials}).`, 'success');
       }
       setFormOpen(false);
       fetchRecords();
@@ -169,12 +214,13 @@ export const JusticeSchedulePage: React.FC = () => {
     if (!deleting) return;
     setDeleteBusy(true);
     try {
+      const deletedSerial = deleting.serialNo;
       await apiFetch(`/api/justice-schedule/${deleting.id}`, { method: 'DELETE' });
-      showToast(`Deleted ${deleting.serialNo}.`, 'success');
+      notify(`JusticeSchedule entry ${deletedSerial} deleted successfully.`, 'success');
       setDeleting(null);
       fetchRecords();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Delete failed.', 'error');
+      notify(err instanceof Error ? err.message : 'Delete failed.', 'error');
     } finally {
       setDeleteBusy(false);
     }
@@ -195,6 +241,7 @@ export const JusticeSchedulePage: React.FC = () => {
 
   return (
     <div className="space-y-5 font-sans text-sm">
+      <ActionMessage message={statusMessage} onDismiss={() => setStatusMessage(null)} />
       {/* Scope Segmented Tabs + Actions */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
@@ -473,9 +520,32 @@ export const JusticeSchedulePage: React.FC = () => {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? `Edit Schedule (${editing.serialNo})` : 'Add JusticeSchedule Entry'}
+        title={
+          editing
+            ? `Edit Schedule (${editing.serialNo})`
+            : entries.length > 1
+              ? `Add ${entries.length} JusticeSchedule Entries`
+              : 'Add JusticeSchedule Entry'
+        }
+        subtitle={
+          editing
+            ? 'Update schedule details and save changes'
+            : 'Use "Add Another Entry" to add multiple hearings or engagements at once.'
+        }
+        maxWidthClass="max-w-3xl"
         footer={
           <>
+            {!editing && (
+              <button
+                type="button"
+                onClick={addEntryRow}
+                disabled={saving || entries.length >= 50}
+                className="mr-auto inline-flex items-center gap-1.5 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-500/10 px-3.5 py-2 text-sm font-medium text-brand-700 dark:text-brand-200 hover:bg-brand-100 dark:hover:bg-brand-500/20 disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Another Entry</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setFormOpen(false)}
@@ -487,84 +557,132 @@ export const JusticeSchedulePage: React.FC = () => {
               type="submit"
               form="justice-schedule-form"
               disabled={saving}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
             >
-              {saving ? 'Saving...' : editing ? 'Update Schedule' : 'Save Schedule'}
+              {saving
+                ? 'Saving...'
+                : editing
+                  ? 'Update Schedule'
+                  : entries.length > 1
+                    ? `Save All (${entries.length})`
+                    : 'Save Schedule'}
             </button>
           </>
         }
       >
-        <form id="justice-schedule-form" onSubmit={submitForm} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <DateField
-              id="js-date"
-              label="Date"
-              value={form.scheduleDate}
-              onChange={(v) => setForm((f) => ({ ...f, scheduleDate: v }))}
-              required
-            />
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="js-time" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-                  Time <span className="text-red-600">*</span>
-                </label>
-                {form.scheduleTime && (
-                  <span className="text-sm tabular-nums text-brand-700 dark:text-brand-200">
-                    {formatScheduleTime(form.scheduleTime, settings.timeFormat)}
+        <form id="justice-schedule-form" onSubmit={submitForm} className="space-y-5 font-sans text-sm">
+          {entries.map((entry, idx) => (
+            <div
+              key={idx}
+              className={
+                !editing && entries.length > 1
+                  ? 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60 p-4 space-y-4'
+                  : 'space-y-4'
+              }
+            >
+              {!editing && (
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    Entry {idx + 1}
                   </span>
-                )}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => duplicateEntryRow(idx)}
+                      disabled={entries.length >= 50}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-brand-700 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-brand-500/15 disabled:opacity-40"
+                      title="Duplicate this row"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Duplicate</span>
+                    </button>
+                    {entries.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeEntryRow(idx)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                        title="Remove this row"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <DateField
+                  id={`js-date-${idx}`}
+                  label="Date"
+                  value={entry.scheduleDate}
+                  onChange={(v) => updateEntry(idx, { scheduleDate: v })}
+                  required
+                />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={`js-time-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                      Time <span className="text-red-600">*</span>
+                    </label>
+                    {entry.scheduleTime && (
+                      <span className="text-sm tabular-nums text-brand-700 dark:text-brand-200">
+                        {formatScheduleTime(entry.scheduleTime, settings.timeFormat)}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    id={`js-time-${idx}`}
+                    type="time"
+                    required
+                    value={entry.scheduleTime}
+                    onChange={(e) => updateEntry(idx, { scheduleTime: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm tabular-nums"
+                  />
+                </div>
               </div>
-              <input
-                id="js-time"
-                type="time"
-                required
-                value={form.scheduleTime}
-                onChange={(e) => setForm((f) => ({ ...f, scheduleTime: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm tabular-nums"
-              />
+              <div>
+                <label htmlFor={`js-venue-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  Venue <span className="text-red-600">*</span>
+                </label>
+                <input
+                  id={`js-venue-${idx}`}
+                  type="text"
+                  required
+                  value={entry.venue}
+                  onChange={(e) => updateEntry(idx, { venue: e.target.value })}
+                  placeholder="e.g. Courtroom No. 4, Annex Building"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor={`js-description-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  Description <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  id={`js-description-${idx}`}
+                  rows={2}
+                  required
+                  value={entry.description}
+                  onChange={(e) => updateEntry(idx, { description: e.target.value })}
+                  placeholder="Engagement title, hearing agenda, or official protocol details"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor={`js-remarks-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  Remarks
+                </label>
+                <input
+                  id={`js-remarks-${idx}`}
+                  type="text"
+                  value={entry.remarks}
+                  onChange={(e) => updateEntry(idx, { remarks: e.target.value })}
+                  placeholder="Optional coordination notes"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                />
+              </div>
             </div>
-          </div>
-          <div>
-            <label htmlFor="js-venue" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-              Venue <span className="text-red-600">*</span>
-            </label>
-            <input
-              id="js-venue"
-              type="text"
-              required
-              value={form.venue}
-              onChange={(e) => setForm((f) => ({ ...f, venue: e.target.value }))}
-              placeholder="e.g. Courtroom No. 4, Annex Building"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="js-description" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-              Description <span className="text-red-600">*</span>
-            </label>
-            <textarea
-              id="js-description"
-              rows={3}
-              required
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Engagement title, hearing agenda, or official protocol details"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="js-remarks" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-              Remarks
-            </label>
-            <input
-              id="js-remarks"
-              type="text"
-              value={form.remarks}
-              onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))}
-              placeholder="Optional coordination notes"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-            />
-          </div>
+          ))}
         </form>
       </Modal>
 

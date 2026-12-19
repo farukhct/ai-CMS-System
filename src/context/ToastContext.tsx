@@ -1,81 +1,340 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
-type ToastType = 'success' | 'error' | 'info' | 'warning';
+export type ToastType = 'success' | 'error' | 'info' | 'warning';
+
+export interface ToastOptions {
+  /** Override toast severity when passing an options object as the second argument. */
+  type?: ToastType;
+  /** Auto-dismiss delay in milliseconds. Pass 0 (or negative) for a sticky toast. */
+  duration?: number;
+  /** Custom deduplication key. Defaults to `${type}:${message}` when allowDuplicate is false. */
+  id?: string;
+  /** Allow identical active messages to stack instead of deduplicating. */
+  allowDuplicate?: boolean;
+}
+
+export type ToastHelperOptions = Omit<ToastOptions, 'type'>;
 
 interface ToastItem {
-  id: number;
+  id: string;
+  dedupeKey: string | null;
   type: ToastType;
   message: string;
+  count: number;
+  duration: number;
+}
+
+interface TimerEntry {
+  timeoutId: ReturnType<typeof setTimeout> | null;
+  remaining: number;
+  startedAt: number;
+  paused: boolean;
+}
+
+interface ToastHelpers {
+  success: (message: string, options?: ToastHelperOptions) => string;
+  error: (message: string, options?: ToastHelperOptions) => string;
+  warning: (message: string, options?: ToastHelperOptions) => string;
+  info: (message: string, options?: ToastHelperOptions) => string;
 }
 
 interface ToastContextValue {
-  showToast: (message: string, type?: ToastType) => void;
+  showToast: (
+    message: string,
+    typeOrOptions?: ToastType | ToastOptions,
+    options?: ToastHelperOptions,
+  ) => string;
+  dismissToast: (id: string) => void;
+  clearToasts: () => void;
+  toast: ToastHelpers;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-let toastSeq = 0;
+const TOAST_STYLES: Record<ToastType, string> = {
+  success:
+    'bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200',
+  error:
+    'bg-white dark:bg-slate-900 border-red-300 dark:border-red-800 text-red-900 dark:text-red-200',
+  warning:
+    'bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200',
+  info:
+    'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100',
+};
 
-export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const TOAST_BADGE_STYLES: Record<ToastType, string> = {
+  success: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
+  error: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200',
+  warning: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+  info: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+};
+
+const TOAST_ICONS: Record<ToastType, React.ComponentType<{ className?: string }>> = {
+  success: CheckCircle2,
+  error: AlertCircle,
+  warning: AlertTriangle,
+  info: Info,
+};
+
+interface ToastProviderProps {
+  children: React.ReactNode;
+  maxToasts?: number;
+}
+
+export const ToastProvider: React.FC<ToastProviderProps> = ({
+  children,
+  maxToasts = 5,
+}) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastsRef = useRef<ToastItem[]>([]);
+  const seqRef = useRef(0);
+  const timersRef = useRef<Map<string, TimerEntry>>(new Map());
+  const mountedRef = useRef(true);
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+  const createId = useCallback((): string => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    seqRef.current += 1;
+    return `toast-${seqRef.current}`;
   }, []);
 
-  const showToast = useCallback(
-    (message: string, type: ToastType = 'info') => {
-      toastSeq += 1;
-      const id = toastSeq;
-      setToasts((prev) => [...prev.slice(-4), { id, type, message }]);
-      setTimeout(() => dismiss(id), type === 'error' ? 6000 : 4000);
+  const clearTimer = useCallback((id: string) => {
+    const entry = timersRef.current.get(id);
+    if (entry?.timeoutId !== null && entry?.timeoutId !== undefined) {
+      clearTimeout(entry.timeoutId);
+    }
+    timersRef.current.delete(id);
+  }, []);
+
+  const commitToasts = useCallback((next: ToastItem[]) => {
+    toastsRef.current = next;
+    if (mountedRef.current) {
+      setToasts(next);
+    }
+  }, []);
+
+  const dismissToast = useCallback(
+    (id: string) => {
+      clearTimer(id);
+      const next = toastsRef.current.filter((t) => t.id !== id);
+      if (next.length !== toastsRef.current.length) {
+        commitToasts(next);
+      }
     },
-    [dismiss],
+    [clearTimer, commitToasts],
   );
 
-  return (
-    <ToastContext.Provider value={{ showToast }}>
-      {children}
+  const scheduleTimer = useCallback(
+    (id: string, durationMs: number) => {
+      clearTimer(id);
+      if (durationMs <= 0) return;
+
+      const entry: TimerEntry = {
+        timeoutId: null,
+        remaining: durationMs,
+        startedAt: Date.now(),
+        paused: false,
+      };
+      entry.timeoutId = setTimeout(() => dismissToast(id), durationMs);
+      timersRef.current.set(id, entry);
+    },
+    [clearTimer, dismissToast],
+  );
+
+  const pauseTimer = useCallback((id: string) => {
+    const entry = timersRef.current.get(id);
+    if (!entry || entry.paused) return;
+    if (entry.timeoutId !== null) {
+      clearTimeout(entry.timeoutId);
+      entry.timeoutId = null;
+    }
+    const elapsed = Date.now() - entry.startedAt;
+    entry.remaining = Math.max(0, entry.remaining - elapsed);
+    entry.paused = true;
+  }, []);
+
+  const resumeTimer = useCallback(
+    (id: string) => {
+      const entry = timersRef.current.get(id);
+      if (!entry || !entry.paused) return;
+      entry.paused = false;
+      if (entry.remaining <= 0) {
+        dismissToast(id);
+        return;
+      }
+      entry.startedAt = Date.now();
+      entry.timeoutId = setTimeout(() => dismissToast(id), entry.remaining);
+    },
+    [dismissToast],
+  );
+
+  const clearToasts = useCallback(() => {
+    timersRef.current.forEach((entry) => {
+      if (entry.timeoutId !== null) {
+        clearTimeout(entry.timeoutId);
+      }
+    });
+    timersRef.current.clear();
+    commitToasts([]);
+  }, [commitToasts]);
+
+  const showToast = useCallback(
+    (
+      message: string,
+      typeOrOptions?: ToastType | ToastOptions,
+      extraOptions?: ToastHelperOptions,
+    ): string => {
+      const baseOptions: ToastOptions =
+        typeof typeOrOptions === 'string'
+          ? { type: typeOrOptions, ...extraOptions }
+          : (typeOrOptions ?? extraOptions ?? {});
+
+      const type: ToastType = baseOptions.type ?? 'info';
+      const duration = baseOptions.duration ?? (type === 'error' ? 6500 : 4500);
+      const dedupeKey = baseOptions.allowDuplicate
+        ? null
+        : (baseOptions.id ?? `${type}:${message}`);
+
+      if (dedupeKey !== null) {
+        const existing = toastsRef.current.find((t) => t.dedupeKey === dedupeKey);
+        if (existing) {
+          const updated: ToastItem = {
+            ...existing,
+            message,
+            type,
+            duration,
+            count: existing.count + 1,
+          };
+          const next = toastsRef.current.map((t) => (t.id === existing.id ? updated : t));
+          commitToasts(next);
+          scheduleTimer(existing.id, duration);
+          return existing.id;
+        }
+      }
+
+      const id = createId();
+      const limit = Math.max(1, maxToasts);
+      const next = [...toastsRef.current, { id, dedupeKey, type, message, count: 1, duration }];
+
+      if (next.length > limit) {
+        const overflow = next.length - limit;
+        next.slice(0, overflow).forEach((item) => clearTimer(item.id));
+        commitToasts(next.slice(overflow));
+      } else {
+        commitToasts(next);
+      }
+
+      scheduleTimer(id, duration);
+      return id;
+    },
+    [clearTimer, commitToasts, createId, maxToasts, scheduleTimer],
+  );
+
+  const toast = useMemo<ToastHelpers>(
+    () => ({
+      success: (message, options) => showToast(message, 'success', options),
+      error: (message, options) => showToast(message, 'error', options),
+      warning: (message, options) => showToast(message, 'warning', options),
+      info: (message, options) => showToast(message, 'info', options),
+    }),
+    [showToast],
+  );
+
+  const contextValue = useMemo<ToastContextValue>(
+    () => ({ showToast, dismissToast, clearToasts, toast }),
+    [showToast, dismissToast, clearToasts, toast],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const timers = timersRef.current;
+    return () => {
+      mountedRef.current = false;
+      timers.forEach((entry) => {
+        if (entry.timeoutId !== null) {
+          clearTimeout(entry.timeoutId);
+        }
+      });
+      timers.clear();
+    };
+  }, []);
+
+  const alertToasts = toasts.filter((t) => t.type === 'error');
+  const liveToasts = toasts.filter((t) => t.type !== 'error');
+
+  const renderToast = (t: ToastItem) => {
+    const Icon = TOAST_ICONS[t.type];
+    return (
       <div
-        className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-full max-w-sm pointer-events-none px-4 sm:px-0"
-        aria-live="polite"
+        key={t.id}
+        onMouseEnter={() => pauseTimer(t.id)}
+        onMouseLeave={() => resumeTimer(t.id)}
+        onFocus={() => pauseTimer(t.id)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            resumeTimer(t.id);
+          }
+        }}
+        className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-3 shadow-lg text-sm transition-all ${TOAST_STYLES[t.type]}`}
       >
-        {toasts.map((t) => {
-          const styles =
-            t.type === 'success'
-              ? 'bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
-              : t.type === 'error'
-                ? 'bg-white dark:bg-slate-900 border-red-300 dark:border-red-800 text-red-900 dark:text-red-200'
-                : t.type === 'warning'
-                  ? 'bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100';
-
-          const Icon =
-            t.type === 'success'
-              ? CheckCircle2
-              : t.type === 'error' || t.type === 'warning'
-                ? AlertCircle
-                : Info;
-
-          return (
-            <div
-              key={t.id}
-              className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border px-3.5 py-3 shadow-lg text-sm transition-all ${styles}`}
+        <Icon className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="flex-1 min-w-0 flex items-start gap-2">
+          <span className="flex-1 leading-snug break-words">{t.message}</span>
+          {t.count > 1 && (
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none mt-0.5 ${TOAST_BADGE_STYLES[t.type]}`}
+              aria-label={`Repeated ${t.count} times`}
             >
-              <Icon className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="flex-1 leading-snug">{t.message}</span>
-              <button
-                type="button"
-                onClick={() => dismiss(t.id)}
-                className="opacity-60 hover:opacity-100 transition-opacity p-0.5"
-                aria-label="Dismiss notification"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          );
-        })}
+              ×{t.count}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => dismissToast(t.id)}
+          className="opacity-60 hover:opacity-100 transition-opacity p-0.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          aria-label="Dismiss notification"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  };
+
+  return (
+    <ToastContext.Provider value={contextValue}>
+      {children}
+      <div className="no-print fixed top-5 right-5 z-[80] flex flex-col gap-2 w-full max-w-sm pointer-events-none px-4 sm:px-0">
+        {alertToasts.length > 0 && (
+          <div
+            className="flex flex-col gap-2"
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="false"
+          >
+            {alertToasts.map(renderToast)}
+          </div>
+        )}
+        {liveToasts.length > 0 && (
+          <div
+            className="flex flex-col gap-2"
+            role="status"
+            aria-live="polite"
+            aria-atomic="false"
+          >
+            {liveToasts.map(renderToast)}
+          </div>
+        )}
       </div>
     </ToastContext.Provider>
   );

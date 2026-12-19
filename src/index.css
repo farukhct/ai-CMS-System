@@ -5,20 +5,34 @@
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "Public Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-brand-50: #eef5fc;
-  --color-brand-100: #d8e7f7;
-  --color-brand-200: #b4d1ef;
-  --color-brand-500: #1b6bc2;
-  --color-brand-600: #0f56a3;
-  --color-brand-700: #0b4482;
-  --color-brand-800: #093566;
-  --color-brand-900: #08294d;
+  --color-brand-50: #ecf2ff;
+  --color-brand-100: #d9e4ff;
+  --color-brand-200: #b8cdff;
+  --color-brand-500: #5d87ff;
+  --color-brand-600: #4570ea;
+  --color-brand-700: #365fd9;
+  --color-brand-800: #294bb8;
+  --color-brand-900: #1f398c;
+  --color-accent-cyan: #49beff;
+  --color-accent-teal: #13deb9;
+  --color-accent-amber: #ffae1f;
+  --color-accent-coral: #fa896b;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #f6f8fb;
+    color: #2a3547;
+  }
+
+  .dark body {
+    background-color: #0b1120;
+    color: #e2e8f0;
   }
 
   h1, h2, h3, h4, .font-display {

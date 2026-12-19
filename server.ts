@@ -711,6 +711,100 @@ app.post('/api/court-dairy', requireAuth, requirePermission('court_dairy.create'
   }
 });
 
+app.post('/api/court-dairy/bulk', requireAuth, requirePermission('court_dairy.create'), async (req: AuthedRequest, res, next) => {
+  try {
+    const rawRecords = Array.isArray(req.body?.records) ? req.body.records : null;
+    const allowDuplicate = Boolean(req.body?.allowDuplicate);
+    if (!rawRecords || rawRecords.length === 0) {
+      res.status(400).json({ error: 'Provide at least one CourtDairy record to save.' });
+      return;
+    }
+    if (rawRecords.length > 50) {
+      res.status(400).json({ error: 'You can add up to 50 records at once.' });
+      return;
+    }
+
+    const validated = rawRecords.map((row: unknown, idx: number) => {
+      const safeRow = row && typeof row === 'object' && !Array.isArray(row) ? (row as Record<string, unknown>) : {};
+      const check = courtDairySchema.safeParse({ ...safeRow, allowDuplicate });
+      if (!check.success) {
+        const msg = check.error.issues[0]?.message || 'Invalid input';
+        throw Object.assign(new Error(`Record ${idx + 1}: ${msg}`), { status: 400 });
+      }
+      return check.data;
+    });
+
+    const ip = getClientIp(req);
+    const created = await runTransaction((state) => {
+      if (!allowDuplicate) {
+        const seen = new Set<string>();
+        for (let i = 0; i < validated.length; i += 1) {
+          const parsed = validated[i];
+          const key = `${parsed.caseNumber.toLowerCase()}|${parsed.caseDate}|${parsed.dairyDate}`;
+          if (seen.has(key)) {
+            throw Object.assign(
+              new Error(`Record ${i + 1} duplicates another entry in this batch for case "${parsed.caseNumber}". Confirm to save anyway.`),
+              { status: 409, code: 'DUPLICATE_RECORD' },
+            );
+          }
+          seen.add(key);
+          const dup = state.courtDairy.find(
+            (r) =>
+              r.caseNumber.toLowerCase() === parsed.caseNumber.toLowerCase() &&
+              r.caseDate === parsed.caseDate &&
+              r.dairyDate === parsed.dairyDate,
+          );
+          if (dup) {
+            throw Object.assign(
+              new Error(`Record ${i + 1}: Case "${parsed.caseNumber}" on the same dates already exists (${dup.serialNo}). Confirm to save anyway.`),
+              { status: 409, code: 'DUPLICATE_RECORD' },
+            );
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      const inserted: CourtDairyRecord[] = [];
+      for (const parsed of validated) {
+        state.sequences.courtDairy += 1;
+        state.sequences.serialCourtDairy += 1;
+        const item: CourtDairyRecord = {
+          id: state.sequences.courtDairy,
+          serialNo: formatSerial(state.settings.serialPrefixCourtDairy, state.sequences.serialCourtDairy, parsed.dairyDate),
+          caseDate: parsed.caseDate,
+          caseNumber: parsed.caseNumber,
+          result: parsed.result,
+          dairyDate: parsed.dairyDate,
+          description: parsed.description,
+          remarks: parsed.remarks,
+          createdBy: req.authUser!.id,
+          updatedBy: req.authUser!.id,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.courtDairy.push(item);
+        inserted.push(item);
+      }
+
+      addActivityLog(state, {
+        userId: req.authUser!.id,
+        userName: req.authUser!.fullName,
+        action: 'CREATE',
+        moduleName: 'CourtDairy',
+        recordId: inserted.length === 1 ? inserted[0].serialNo : `${inserted.length} records`,
+        description: `Added ${inserted.length} CourtDairy entry(ies): ${inserted.map((r) => r.serialNo).join(', ')}.`,
+        ipAddress: ip,
+      });
+
+      return decorateAuthors(inserted, getUserNameMap(state));
+    });
+
+    res.status(201).json({ count: created.length, created });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.put('/api/court-dairy/:id', requireAuth, requirePermission('court_dairy.edit'), async (req: AuthedRequest, res, next) => {
   try {
     const id = parsePositiveId(req.params.id);
@@ -1044,6 +1138,102 @@ app.post('/api/volume-book', requireAuth, requirePermission('volume_book.create'
   }
 });
 
+app.post('/api/volume-book/bulk', requireAuth, requirePermission('volume_book.create'), async (req: AuthedRequest, res, next) => {
+  try {
+    const rawRecords = Array.isArray(req.body?.records) ? req.body.records : null;
+    const allowDuplicate = Boolean(req.body?.allowDuplicate);
+    if (!rawRecords || rawRecords.length === 0) {
+      res.status(400).json({ error: 'Provide at least one VolumnBook record to save.' });
+      return;
+    }
+    if (rawRecords.length > 50) {
+      res.status(400).json({ error: 'You can add up to 50 records at once.' });
+      return;
+    }
+
+    const validated = rawRecords.map((row: unknown, idx: number) => {
+      const safeRow = row && typeof row === 'object' && !Array.isArray(row) ? (row as Record<string, unknown>) : {};
+      const check = volumeBookSchema.safeParse({ ...safeRow, allowDuplicate });
+      if (!check.success) {
+        const msg = check.error.issues[0]?.message || 'Invalid input';
+        throw Object.assign(new Error(`Record ${idx + 1}: ${msg}`), { status: 400 });
+      }
+      return check.data;
+    });
+
+    const ip = getClientIp(req);
+    const created = await runTransaction((state) => {
+      const seen = new Set<string>();
+      for (let i = 0; i < validated.length; i += 1) {
+        const parsed = validated[i];
+        const seqError = checkVolumeSequence(state.settings.enforceVolumeDateSequence, parsed);
+        if (seqError) throw Object.assign(new Error(`Record ${i + 1}: ${seqError}`), { status: 400 });
+
+        if (!allowDuplicate && parsed.judgementDate) {
+          const key = `${parsed.caseNo.toLowerCase()}|${parsed.judgementDate}`;
+          if (seen.has(key)) {
+            throw Object.assign(
+              new Error(`Record ${i + 1} duplicates another entry in this batch for case "${parsed.caseNo}". Confirm to save anyway.`),
+              { status: 409, code: 'DUPLICATE_RECORD' },
+            );
+          }
+          seen.add(key);
+          const dup = state.volumeBook.find(
+            (r) => r.caseNo.toLowerCase() === parsed.caseNo.toLowerCase() && r.judgementDate === parsed.judgementDate,
+          );
+          if (dup) {
+            throw Object.assign(
+              new Error(`Record ${i + 1}: Case "${parsed.caseNo}" with the same Judgement Date already exists (${dup.serialNo}).`),
+              { status: 409, code: 'DUPLICATE_RECORD' },
+            );
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      const inserted: VolumeBookRecord[] = [];
+      for (const parsed of validated) {
+        state.sequences.volumeBook += 1;
+        state.sequences.serialVolumeBook += 1;
+        const item: VolumeBookRecord = {
+          id: state.sequences.volumeBook,
+          serialNo: formatSerial(state.settings.serialPrefixVolumeBook, state.sequences.serialVolumeBook, parsed.judgementDate || undefined),
+          caseNo: parsed.caseNo,
+          result: parsed.result,
+          judgementDate: parsed.judgementDate,
+          draftDate: parsed.draftDate,
+          finalDate: parsed.finalDate,
+          sentDate: parsed.sentDate,
+          remarks: parsed.remarks,
+          justiceName: parsed.justiceName,
+          createdBy: req.authUser!.id,
+          updatedBy: req.authUser!.id,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.volumeBook.push(item);
+        inserted.push(item);
+      }
+
+      addActivityLog(state, {
+        userId: req.authUser!.id,
+        userName: req.authUser!.fullName,
+        action: 'CREATE',
+        moduleName: 'VolumnBook',
+        recordId: inserted.length === 1 ? inserted[0].serialNo : `${inserted.length} records`,
+        description: `Added ${inserted.length} VolumnBook entry(ies): ${inserted.map((r) => r.serialNo).join(', ')}.`,
+        ipAddress: ip,
+      });
+
+      return decorateAuthors(inserted, getUserNameMap(state));
+    });
+
+    res.status(201).json({ count: created.length, created });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.put('/api/volume-book/:id', requireAuth, requirePermission('volume_book.edit'), async (req: AuthedRequest, res, next) => {
   try {
     const id = parsePositiveId(req.params.id);
@@ -1311,6 +1501,70 @@ app.post('/api/justice-schedule', requireAuth, requirePermission('justice_schedu
     });
 
     res.status(201).json(record);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/justice-schedule/bulk', requireAuth, requirePermission('justice_schedule.create'), async (req: AuthedRequest, res, next) => {
+  try {
+    const rawRecords = Array.isArray(req.body?.records) ? req.body.records : null;
+    if (!rawRecords || rawRecords.length === 0) {
+      res.status(400).json({ error: 'Provide at least one JusticeSchedule entry to save.' });
+      return;
+    }
+    if (rawRecords.length > 50) {
+      res.status(400).json({ error: 'You can add up to 50 schedule entries at once.' });
+      return;
+    }
+
+    const validated = rawRecords.map((row: unknown, idx: number) => {
+      const check = justiceScheduleSchema.safeParse(row);
+      if (!check.success) {
+        const msg = check.error.issues[0]?.message || 'Invalid input';
+        throw Object.assign(new Error(`Entry ${idx + 1}: ${msg}`), { status: 400 });
+      }
+      return check.data;
+    });
+
+    const ip = getClientIp(req);
+    const created = await runTransaction((state) => {
+      const now = new Date().toISOString();
+      const inserted: JusticeScheduleRecord[] = [];
+      for (const parsed of validated) {
+        state.sequences.justiceSchedule += 1;
+        state.sequences.serialJusticeSchedule += 1;
+        const item: JusticeScheduleRecord = {
+          id: state.sequences.justiceSchedule,
+          serialNo: formatSerial(state.settings.serialPrefixJusticeSchedule, state.sequences.serialJusticeSchedule, parsed.scheduleDate),
+          scheduleDate: parsed.scheduleDate,
+          scheduleTime: parsed.scheduleTime,
+          venue: parsed.venue,
+          description: parsed.description,
+          remarks: parsed.remarks,
+          createdBy: req.authUser!.id,
+          updatedBy: req.authUser!.id,
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.justiceSchedule.push(item);
+        inserted.push(item);
+      }
+
+      addActivityLog(state, {
+        userId: req.authUser!.id,
+        userName: req.authUser!.fullName,
+        action: 'CREATE',
+        moduleName: 'JusticeSchedule',
+        recordId: inserted.length === 1 ? inserted[0].serialNo : `${inserted.length} entries`,
+        description: `Scheduled ${inserted.length} JusticeSchedule entry(ies): ${inserted.map((r) => r.serialNo).join(', ')}.`,
+        ipAddress: ip,
+      });
+
+      return decorateAuthors(inserted, getUserNameMap(state));
+    });
+
+    res.status(201).json({ count: created.length, created });
   } catch (err) {
     next(err);
   }

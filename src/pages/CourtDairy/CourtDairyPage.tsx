@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowUpDown,
+  Copy,
   Eye,
   FileText,
   Filter,
@@ -15,6 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDateDMY, formatDateTimeDMY, getTodayIso } from '../../shared/dates';
 import type { CourtDairyRecord, PaginatedResponse } from '../../shared/types';
+import { ActionMessage, type ActionMessageState } from '../../components/common/ActionMessage';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DateField } from '../../components/common/DateField';
@@ -69,13 +71,14 @@ export const CourtDairyPage: React.FC = () => {
   // Modals
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CourtDairyRecord | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm());
+  const [entries, setEntries] = useState<FormState[]>([emptyForm()]);
   const [saving, setSaving] = useState(false);
   const [dupPrompt, setDupPrompt] = useState<string | null>(null);
   const [viewing, setViewing] = useState<CourtDairyRecord | null>(null);
   const [deleting, setDeleting] = useState<CourtDairyRecord | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [printMode, setPrintMode] = useState<'table' | 'record'>('table');
+  const [statusMessage, setStatusMessage] = useState<ActionMessageState | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -128,41 +131,82 @@ export const CourtDairyPage: React.FC = () => {
     }
   };
 
+  const notify = (text: string, type: ActionMessageState['type']) => {
+    setStatusMessage({ type, text });
+    showToast(text, type);
+  };
+
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm());
+    setEntries([emptyForm()]);
     setFormOpen(true);
   };
 
   const openEdit = (rec: CourtDairyRecord) => {
     setEditing(rec);
-    setForm({
-      caseDate: rec.caseDate,
-      caseNumber: rec.caseNumber,
-      result: rec.result,
-      dairyDate: rec.dairyDate,
-      description: rec.description,
-      remarks: rec.remarks,
-    });
+    setEntries([
+      {
+        caseDate: rec.caseDate,
+        caseNumber: rec.caseNumber,
+        result: rec.result,
+        dairyDate: rec.dairyDate,
+        description: rec.description,
+        remarks: rec.remarks,
+      },
+    ]);
     setFormOpen(true);
+  };
+
+  const updateEntry = (idx: number, patch: Partial<FormState>) => {
+    setEntries((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  };
+
+  const addEntryRow = () => {
+    if (entries.length >= 50) {
+      showToast('Maximum 50 records can be added in one batch.', 'warning');
+      return;
+    }
+    setEntries((prev) => [...prev, emptyForm()]);
+  };
+
+  const duplicateEntryRow = (idx: number) => {
+    if (entries.length >= 50) {
+      showToast('Maximum 50 records can be added in one batch.', 'warning');
+      return;
+    }
+    setEntries((prev) => {
+      const next = [...prev];
+      next.splice(idx + 1, 0, { ...prev[idx] });
+      return next;
+    });
+  };
+
+  const removeEntryRow = (idx: number) => {
+    setEntries((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
   };
 
   const submitForm = async (allowDuplicate = false) => {
     setSaving(true);
     try {
-      const payload = { ...form, allowDuplicate };
       if (editing) {
         await apiFetch(`/api/court-dairy/${editing.id}`, {
           method: 'PUT',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...entries[0], allowDuplicate }),
         });
-        showToast(`Updated ${editing.serialNo}.`, 'success');
-      } else {
+        notify(`CourtDairy record ${editing.serialNo} updated successfully.`, 'success');
+      } else if (entries.length === 1) {
         const created = await apiFetch<CourtDairyRecord>('/api/court-dairy', {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...entries[0], allowDuplicate }),
         });
-        showToast(`Created CourtDairy record ${created.serialNo}.`, 'success');
+        notify(`CourtDairy record ${created.serialNo} added successfully.`, 'success');
+      } else {
+        const res = await apiFetch<{ count: number; created: CourtDairyRecord[] }>('/api/court-dairy/bulk', {
+          method: 'POST',
+          body: JSON.stringify({ records: entries, allowDuplicate }),
+        });
+        const serials = res.created.map((r) => r.serialNo).join(', ');
+        notify(`Added ${res.count} CourtDairy records successfully (${serials}).`, 'success');
       }
       setDupPrompt(null);
       setFormOpen(false);
@@ -182,12 +226,13 @@ export const CourtDairyPage: React.FC = () => {
     if (!deleting) return;
     setDeleteBusy(true);
     try {
+      const deletedSerial = deleting.serialNo;
       await apiFetch(`/api/court-dairy/${deleting.id}`, { method: 'DELETE' });
-      showToast(`Deleted ${deleting.serialNo}.`, 'success');
+      notify(`CourtDairy record ${deletedSerial} deleted successfully.`, 'success');
       setDeleting(null);
       fetchRecords();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Delete failed.', 'error');
+      notify(err instanceof Error ? err.message : 'Delete failed.', 'error');
     } finally {
       setDeleteBusy(false);
     }
@@ -217,6 +262,7 @@ export const CourtDairyPage: React.FC = () => {
 
   return (
     <div className="space-y-5 font-sans text-sm">
+      <ActionMessage message={statusMessage} onDismiss={() => setStatusMessage(null)} />
       {/* Toolbar */}
       <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -518,10 +564,32 @@ export const CourtDairyPage: React.FC = () => {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={editing ? `Edit CourtDairy (${editing.serialNo})` : 'Add CourtDairy Record'}
-        subtitle="Serial number is generated automatically by the server upon saving"
+        title={
+          editing
+            ? `Edit CourtDairy (${editing.serialNo})`
+            : entries.length > 1
+              ? `Add ${entries.length} CourtDairy Records`
+              : 'Add CourtDairy Record'
+        }
+        subtitle={
+          editing
+            ? 'Update record details and save changes'
+            : 'Serial numbers are generated automatically by the server. Use "Add Another Record" to enter multiple cases at once.'
+        }
+        maxWidthClass="max-w-3xl"
         footer={
           <>
+            {!editing && (
+              <button
+                type="button"
+                onClick={addEntryRow}
+                disabled={saving || entries.length >= 50}
+                className="mr-auto inline-flex items-center gap-1.5 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-500/10 px-3.5 py-2 text-sm font-medium text-brand-700 dark:text-brand-200 hover:bg-brand-100 dark:hover:bg-brand-500/20 disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Another Record</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setFormOpen(false)}
@@ -533,9 +601,15 @@ export const CourtDairyPage: React.FC = () => {
               type="submit"
               form="court-dairy-form"
               disabled={saving}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
             >
-              {saving ? 'Saving...' : editing ? 'Update Record' : 'Save Record'}
+              {saving
+                ? 'Saving...'
+                : editing
+                  ? 'Update Record'
+                  : entries.length > 1
+                    ? `Save All (${entries.length})`
+                    : 'Save Record'}
             </button>
           </>
         }
@@ -546,86 +620,129 @@ export const CourtDairyPage: React.FC = () => {
             e.preventDefault();
             submitForm(false);
           }}
-          className="space-y-4"
+          className="space-y-5 font-sans text-sm"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <DateField
-              id="cd-case-date"
-              label="Case Date"
-              value={form.caseDate}
-              onChange={(v) => setForm((f) => ({ ...f, caseDate: v }))}
-              required
-            />
-            <DateField
-              id="cd-dairy-date"
-              label="Dairy Date"
-              value={form.dairyDate}
-              onChange={(v) => setForm((f) => ({ ...f, dairyDate: v }))}
-              required
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="cd-case-no" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-                Case Number <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="cd-case-no"
-                type="text"
-                required
-                value={form.caseNumber}
-                onChange={(e) => setForm((f) => ({ ...f, caseNumber: e.target.value }))}
-                placeholder="e.g. Writ Petition No. 1204/2026"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-              />
+          <datalist id="cd-result-options">
+            {Array.from(new Set(['Disposed', 'Allowed', 'Dismissed', 'Adjourned', 'Heard', 'Rule Issued', 'Pending', ...facets.results])).map((opt) => (
+              <option key={opt} value={opt} />
+            ))}
+          </datalist>
+
+          {entries.map((entry, idx) => (
+            <div
+              key={idx}
+              className={
+                !editing && entries.length > 1
+                  ? 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60 p-4 space-y-4'
+                  : 'space-y-4'
+              }
+            >
+              {!editing && (entries.length > 1 || true) && (
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    Record {idx + 1}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => duplicateEntryRow(idx)}
+                      disabled={entries.length >= 50}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-brand-700 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-brand-500/15 disabled:opacity-40"
+                      title="Duplicate this row"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Duplicate</span>
+                    </button>
+                    {entries.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeEntryRow(idx)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                        title="Remove this row"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <DateField
+                  id={`cd-case-date-${idx}`}
+                  label="Case Date"
+                  value={entry.caseDate}
+                  onChange={(v) => updateEntry(idx, { caseDate: v })}
+                  required
+                />
+                <DateField
+                  id={`cd-dairy-date-${idx}`}
+                  label="Dairy Date"
+                  value={entry.dairyDate}
+                  onChange={(v) => updateEntry(idx, { dairyDate: v })}
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor={`cd-case-no-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                    Case Number <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    id={`cd-case-no-${idx}`}
+                    type="text"
+                    required
+                    value={entry.caseNumber}
+                    onChange={(e) => updateEntry(idx, { caseNumber: e.target.value })}
+                    placeholder="e.g. Writ Petition No. 1204/2026"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`cd-result-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                    Result <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    id={`cd-result-${idx}`}
+                    type="text"
+                    required
+                    list="cd-result-options"
+                    value={entry.result}
+                    onChange={(e) => updateEntry(idx, { result: e.target.value })}
+                    placeholder="e.g. Heard, Disposed, Adjourned"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor={`cd-description-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  Description
+                </label>
+                <textarea
+                  id={`cd-description-${idx}`}
+                  rows={2}
+                  value={entry.description}
+                  onChange={(e) => updateEntry(idx, { description: e.target.value })}
+                  placeholder="Summary of proceeding or order details"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label htmlFor={`cd-remarks-${idx}`} className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+                  Remarks
+                </label>
+                <input
+                  id={`cd-remarks-${idx}`}
+                  type="text"
+                  value={entry.remarks}
+                  onChange={(e) => updateEntry(idx, { remarks: e.target.value })}
+                  placeholder="Optional internal registry remarks"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="cd-result" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-                Result <span className="text-red-600">*</span>
-              </label>
-              <input
-                id="cd-result"
-                type="text"
-                required
-                list="cd-result-options"
-                value={form.result}
-                onChange={(e) => setForm((f) => ({ ...f, result: e.target.value }))}
-                placeholder="e.g. Heard, Disposed, Adjourned"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-              />
-              <datalist id="cd-result-options">
-                {Array.from(new Set(['Disposed', 'Allowed', 'Dismissed', 'Adjourned', 'Heard', 'Rule Issued', 'Pending', ...facets.results])).map((opt) => (
-                  <option key={opt} value={opt} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-          <div>
-            <label htmlFor="cd-description" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-              Description
-            </label>
-            <textarea
-              id="cd-description"
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Summary of proceeding or order details"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="cd-remarks" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
-              Remarks
-            </label>
-            <input
-              id="cd-remarks"
-              type="text"
-              value={form.remarks}
-              onChange={(e) => setForm((f) => ({ ...f, remarks: e.target.value }))}
-              placeholder="Optional internal registry remarks"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
-            />
-          </div>
+          ))}
         </form>
       </Modal>
 

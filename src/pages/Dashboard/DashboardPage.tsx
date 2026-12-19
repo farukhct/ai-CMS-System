@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   BookOpenCheck,
   CalendarClock,
@@ -8,9 +9,9 @@ import {
   Download,
   FileText,
   History,
-  MoreVertical,
   Plus,
   RefreshCw,
+  TrendingUp,
 } from 'lucide-react';
 import {
   Area,
@@ -18,8 +19,9 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -46,58 +48,8 @@ interface DashboardPageProps {
 const pct = (part: number, total: number) =>
   total > 0 ? Math.round((part / total) * 100) : 0;
 
-interface WidgetMenuProps {
-  open: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-  actions: Array<{ label: string; onClick: () => void }>;
-}
-
-const WidgetMenu: React.FC<WidgetMenuProps> = ({ open, onToggle, onClose, actions }) => {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open, onClose]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="rounded-md p-1 text-white/80 hover:text-white hover:bg-white/15 transition-colors"
-        aria-label="Widget actions"
-      >
-        <MoreVertical className="w-4 h-4" />
-      </button>
-      {open && (
-        <div className="absolute right-0 mt-1 w-44 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 z-20 text-left">
-          {actions.map((action) => (
-            <button
-              key={action.label}
-              type="button"
-              onClick={() => {
-                onClose();
-                action.onClick();
-              }}
-              className="w-full px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors"
-            >
-              {action.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
-  const { settings, hasPermission } = useAuth();
+  const { user, settings, hasPermission } = useAuth();
   const { theme } = useTheme();
   const { showToast } = useToast();
 
@@ -110,8 +62,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [upcomingSchedules, setUpcomingSchedules] = useState<JusticeScheduleRecord[]>([]);
 
   const [chartTab, setChartTab] = useState<'monthly' | 'yearly'>('monthly');
+  const [timelineTab, setTimelineTab] = useState<'schedules' | 'activity'>('schedules');
   const [tableTab, setTableTab] = useState<'court-dairy' | 'volume-book' | 'schedule'>('court-dairy');
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -157,7 +109,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const totalRecords = totalCourtDairy + totalVolumeBook + totalJusticeSchedules;
 
   const draftCompletedCount = Math.max(0, totalVolumeBook - pendingDraftCount);
-  const finalCompletedCount = Math.max(0, totalVolumeBook - pendingFinalCount);
 
   const monthlyData = useMemo(
     () =>
@@ -185,6 +136,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     [chartTab, monthlyData, summary?.yearlySeries],
   );
 
+  const donutData = useMemo(() => {
+    if (totalRecords === 0) {
+      return [{ name: 'No records', value: 1, color: theme === 'dark' ? '#1e293b' : '#e2e8f0' }];
+    }
+    return [
+      { name: 'CourtDairy', value: totalCourtDairy, color: '#5D87FF' },
+      { name: 'VolumnBook', value: totalVolumeBook, color: '#49BEFF' },
+      { name: 'JusticeSchedule', value: totalJusticeSchedules, color: '#13DEB9' },
+    ];
+  }, [totalCourtDairy, totalVolumeBook, totalJusticeSchedules, totalRecords, theme]);
+
   const combinedResults = summary?.resultDistribution ?? [];
   const totalResultCount = combinedResults.reduce((acc, r) => acc + r.count, 0);
 
@@ -193,23 +155,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     [todaySchedules, upcomingSchedules],
   );
 
-  const gridStroke = theme === 'dark' ? '#1e293b' : '#e2e8f0';
+  const gridStroke = theme === 'dark' ? '#1e293b' : '#eef2f6';
   const tickColor = theme === 'dark' ? '#94a3b8' : '#64748b';
   const tooltipStyle = {
     backgroundColor: theme === 'dark' ? '#0f172a' : '#ffffff',
-    border: `1px solid ${gridStroke}`,
-    borderRadius: '8px',
-    color: theme === 'dark' ? '#f1f5f9' : '#0f172a',
+    border: `1px solid ${theme === 'dark' ? '#334155' : '#e2e8f0'}`,
+    borderRadius: '10px',
+    color: theme === 'dark' ? '#f1f5f9' : '#2a3547',
     fontSize: '12px',
-  };
-
-  const sparkTooltipStyle = {
-    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-    border: 'none',
-    borderRadius: '6px',
-    color: '#ffffff',
-    fontSize: '11px',
-    padding: '4px 8px',
+    boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
   };
 
   const isEmptyDatabase = summary !== null && totalRecords === 0;
@@ -223,18 +177,68 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     }
   };
 
+  const moduleCards = [
+    {
+      id: 'court-dairy' as AppPage,
+      label: 'CourtDairy',
+      value: totalCourtDairy,
+      sub: 'Case diary entries',
+      icon: FileText,
+      cardClass: 'bg-[#ecf2ff] dark:bg-[#5d87ff]/12 border-[#dbe6ff] dark:border-[#5d87ff]/20',
+      iconWrap: 'bg-[#5d87ff] text-white',
+      valueClass: 'text-[#294bb8] dark:text-[#b8cdff]',
+    },
+    {
+      id: 'volume-book' as AppPage,
+      label: 'VolumnBook',
+      value: totalVolumeBook,
+      sub: `${draftCompletedCount} drafted · ${pendingDraftCount} pending`,
+      icon: BookOpenCheck,
+      cardClass: 'bg-[#e8f7ff] dark:bg-[#49beff]/12 border-[#d4efff] dark:border-[#49beff]/20',
+      iconWrap: 'bg-[#49beff] text-white',
+      valueClass: 'text-[#0b6fa4] dark:text-[#98dcff]',
+    },
+    {
+      id: 'justice-schedule' as AppPage,
+      label: 'JusticeSchedule',
+      value: totalJusticeSchedules,
+      sub: `${todayCount} today · ${upcomingCount} upcoming`,
+      icon: CalendarClock,
+      cardClass: 'bg-[#e6fffa] dark:bg-[#13deb9]/12 border-[#c8f7ee] dark:border-[#13deb9]/20',
+      iconWrap: 'bg-[#13deb9] text-[#054539]',
+      valueClass: 'text-[#0a7b67] dark:text-[#6ef2d6]',
+    },
+    {
+      id: 'volume-book' as AppPage,
+      label: 'Pending Stages',
+      value: pendingTotal,
+      sub: `${pendingDraftCount} draft · ${pendingFinalCount} final`,
+      icon: AlertCircle,
+      cardClass: 'bg-[#fef5e5] dark:bg-[#ffae1f]/12 border-[#fbe8c3] dark:border-[#ffae1f]/20',
+      iconWrap: 'bg-[#ffae1f] text-[#4f2e02]',
+      valueClass: 'text-[#9a5b08] dark:text-[#fcd34d]',
+    },
+  ];
+
+  const timelineNodes = ['#5D87FF', '#49BEFF', '#13DEB9', '#FFAE1F', '#FA896B'];
+
   return (
     <div className="space-y-6">
-      {/* Subtle Top Action Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          {settings.courtName} · Live court registry overview
-        </p>
-        <div className="flex items-center gap-2">
+      {/* Clean Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#2a3547] dark:text-white leading-tight">
+            Welcome back{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            {settings.courtName} · {settings.divisionName}
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={loadDashboard}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#11192c] px-3.5 py-2 text-xs font-medium text-[#2a3547] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -243,45 +247,45 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate('court-dairy')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b4482] hover:bg-[#093566] text-white px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-xs font-medium shadow-[0_4px_12px_rgba(69,112,234,0.22)] transition-colors whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>New Entry</span>
+              <span>Add Record</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Empty Database Notice */}
+      {/* Empty Database Prompt */}
       {isEmptyDatabase && (
-        <div className="rounded-lg border border-brand-200 dark:border-brand-900 bg-brand-50/70 dark:bg-brand-900/20 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-xl border border-brand-200/80 dark:border-brand-500/30 bg-brand-50/70 dark:bg-[#162036] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-brand-900 dark:text-brand-100">
-              Database ready — start recording official court entries
+            <h2 className="text-sm font-semibold text-[#2a3547] dark:text-white">
+              Ready for your first official court entry
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              All widgets and charts display real totals from the database and begin at zero.
+              All widgets and charts display live counts from your database and start at zero.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onNavigate('court-dairy')}
-              className="rounded-md bg-[#0b4482] hover:bg-[#093566] text-white px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-1.5 text-xs font-medium whitespace-nowrap"
             >
               CourtDairy
             </button>
             <button
               type="button"
               onClick={() => onNavigate('volume-book')}
-              className="rounded-md border border-brand-300 dark:border-brand-700 bg-white dark:bg-slate-900 text-brand-800 dark:text-brand-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-brand-50 dark:hover:bg-slate-800"
+              className="rounded-lg border border-brand-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-200 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-brand-50 dark:hover:bg-slate-800"
             >
               VolumnBook
             </button>
             <button
               type="button"
               onClick={() => onNavigate('justice-schedule')}
-              className="rounded-md border border-brand-300 dark:border-brand-700 bg-white dark:bg-slate-900 text-brand-800 dark:text-brand-100 px-3 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-brand-50 dark:hover:bg-slate-800"
+              className="rounded-lg border border-brand-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-200 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap hover:bg-brand-50 dark:hover:bg-slate-800"
             >
               JusticeSchedule
             </button>
@@ -289,214 +293,82 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       )}
 
-      {/* Row 1: 4 Signature CoreUI Colored KPI Cards with Embedded Sparklines */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Card 1: CourtDairy (Primary Indigo/Blue) */}
-        <div className="rounded-lg bg-[#5856d6] dark:bg-[#4947b5] text-white shadow-sm overflow-hidden flex flex-col justify-between min-h-[164px]">
-          <div className="px-4 pt-4 pb-2 flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono tabular-nums text-2xl font-semibold">
-                  {loading && !summary ? '—' : totalCourtDairy.toLocaleString()}
-                </span>
-                <span className="text-xs font-medium text-white/80 font-mono tabular-nums">
-                  ({pct(totalCourtDairy, totalRecords)}%)
-                </span>
+      {/* Row 1: 4 Signature Soft-Tinted KPI Tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        {moduleCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.label}
+              type="button"
+              onClick={() => onNavigate(card.id)}
+              className={`group rounded-xl border p-5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] ${card.cardClass}`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconWrap}`}>
+                  <Icon className="w-5 h-5" />
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
               </div>
-              <p className="text-sm font-medium text-white/95 mt-0.5">CourtDairy</p>
-            </div>
-            <WidgetMenu
-              open={openMenuId === 'cd'}
-              onToggle={() => setOpenMenuId((cur) => (cur === 'cd' ? null : 'cd'))}
-              onClose={() => setOpenMenuId(null)}
-              actions={[
-                { label: 'Open CourtDairy', onClick: () => onNavigate('court-dairy') },
-                { label: 'View Reports', onClick: () => onNavigate('reports') },
-              ]}
-            />
-          </div>
-          <div className="h-[72px] w-full px-2 pb-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={monthlyData} margin={{ top: 8, right: 6, left: 6, bottom: 4 }}>
-                <Tooltip contentStyle={sparkTooltipStyle} labelStyle={{ color: '#cbd5e1' }} />
-                <Line
-                  type="monotone"
-                  dataKey="courtDairy"
-                  name="CourtDairy"
-                  stroke="rgba(255,255,255,0.85)"
-                  strokeWidth={2}
-                  dot={{ r: 2.5, fill: '#5856d6', stroke: '#ffffff', strokeWidth: 1.5 }}
-                  activeDot={{ r: 4, fill: '#ffffff' }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Card 2: VolumnBook (Info Sky Blue) */}
-        <div className="rounded-lg bg-[#3399ff] dark:bg-[#2277d1] text-white shadow-sm overflow-hidden flex flex-col justify-between min-h-[164px]">
-          <div className="px-4 pt-4 pb-2 flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono tabular-nums text-2xl font-semibold">
-                  {loading && !summary ? '—' : totalVolumeBook.toLocaleString()}
-                </span>
-                <span className="text-xs font-medium text-white/85 font-mono tabular-nums">
-                  ({pct(totalVolumeBook, totalRecords)}%)
-                </span>
-              </div>
-              <p className="text-sm font-medium text-white/95 mt-0.5">VolumnBook</p>
-            </div>
-            <WidgetMenu
-              open={openMenuId === 'vb'}
-              onToggle={() => setOpenMenuId((cur) => (cur === 'vb' ? null : 'vb'))}
-              onClose={() => setOpenMenuId(null)}
-              actions={[
-                { label: 'Open VolumnBook', onClick: () => onNavigate('volume-book') },
-                { label: 'View Reports', onClick: () => onNavigate('reports') },
-              ]}
-            />
-          </div>
-          <div className="h-[72px] w-full px-2 pb-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={monthlyData} margin={{ top: 8, right: 6, left: 6, bottom: 4 }}>
-                <Tooltip contentStyle={sparkTooltipStyle} labelStyle={{ color: '#cbd5e1' }} />
-                <Line
-                  type="linear"
-                  dataKey="volumeBook"
-                  name="VolumnBook"
-                  stroke="rgba(255,255,255,0.9)"
-                  strokeWidth={2}
-                  dot={{ r: 2.5, fill: '#3399ff', stroke: '#ffffff', strokeWidth: 1.5 }}
-                  activeDot={{ r: 4, fill: '#ffffff' }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Card 3: JusticeSchedule (Warning Amber) */}
-        <div className="rounded-lg bg-[#f9b115] dark:bg-[#c78b0c] text-white shadow-sm overflow-hidden flex flex-col justify-between min-h-[164px]">
-          <div className="px-4 pt-4 pb-2 flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono tabular-nums text-2xl font-semibold">
-                  {loading && !summary ? '—' : totalJusticeSchedules.toLocaleString()}
-                </span>
-                <span className="text-xs font-medium text-white/90 font-mono tabular-nums">
-                  ({todayCount} today · {upcomingCount} upcoming)
-                </span>
-              </div>
-              <p className="text-sm font-medium text-white/95 mt-0.5">JusticeSchedule</p>
-            </div>
-            <WidgetMenu
-              open={openMenuId === 'js'}
-              onToggle={() => setOpenMenuId((cur) => (cur === 'js' ? null : 'js'))}
-              onClose={() => setOpenMenuId(null)}
-              actions={[
-                { label: 'Open JusticeSchedule', onClick: () => onNavigate('justice-schedule') },
-                { label: 'Schedule Reports', onClick: () => onNavigate('reports') },
-              ]}
-            />
-          </div>
-          <div className="h-[72px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={monthlyData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-                <Tooltip contentStyle={sparkTooltipStyle} labelStyle={{ color: '#cbd5e1' }} />
-                <Area
-                  type="monotone"
-                  dataKey="justiceSchedule"
-                  name="JusticeSchedule"
-                  stroke="rgba(255,255,255,0.85)"
-                  strokeWidth={2}
-                  fill="rgba(255,255,255,0.22)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Card 4: Pending Actions (Danger Crimson) */}
-        <div className="rounded-lg bg-[#e55353] dark:bg-[#bf3d3d] text-white shadow-sm overflow-hidden flex flex-col justify-between min-h-[164px]">
-          <div className="px-4 pt-4 pb-2 flex items-start justify-between gap-2">
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="font-mono tabular-nums text-2xl font-semibold">
-                  {loading && !summary ? '—' : pendingTotal.toLocaleString()}
-                </span>
-                <span className="text-xs font-medium text-white/85 font-mono tabular-nums">
-                  ({pendingDraftCount} draft · {pendingFinalCount} final)
-                </span>
-              </div>
-              <p className="text-sm font-medium text-white/95 mt-0.5">Pending VolumnBook</p>
-            </div>
-            <WidgetMenu
-              open={openMenuId === 'pending'}
-              onToggle={() => setOpenMenuId((cur) => (cur === 'pending' ? null : 'pending'))}
-              onClose={() => setOpenMenuId(null)}
-              actions={[
-                { label: 'Review VolumnBook', onClick: () => onNavigate('volume-book') },
-                { label: 'Open Pending Reports', onClick: () => onNavigate('reports') },
-              ]}
-            />
-          </div>
-          <div className="h-[72px] w-full px-3 pb-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyData} margin={{ top: 8, right: 0, left: 0, bottom: 2 }}>
-                <Tooltip contentStyle={sparkTooltipStyle} labelStyle={{ color: '#cbd5e1' }} cursor={{ fill: 'rgba(255,255,255,0.12)' }} />
-                <Bar dataKey="total" name="Entries" fill="rgba(255,255,255,0.32)" radius={[2, 2, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-4">
+                {card.label}
+              </p>
+              <p className={`font-display text-3xl font-bold tabular-nums tracking-tight mt-1 leading-none ${card.valueClass}`}>
+                {loading && !summary ? '—' : card.value.toLocaleString()}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 truncate">
+                {card.sub}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Row 2: Main CoreUI Registry Activity Chart Card with 5-Column Progress Footer */}
-      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-        <div className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+      {/* Row 2: 8/4 Asymmetric Analytics Split */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        {/* Main Rounded Bar Chart Card */}
+        <section className="xl:col-span-8 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] p-5 sm:p-6 flex flex-col">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-                Registry Activity
+              <h2 className="font-display text-base font-semibold text-[#2a3547] dark:text-white">
+                Registry Updates
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {chartTab === 'monthly'
-                  ? 'Last 12 months across CourtDairy, VolumnBook & JusticeSchedule'
-                  : 'Annual record totals across all registry modules'}
+                Overview of entries recorded across all three modules
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden text-xs font-medium">
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
                 <button
                   type="button"
                   onClick={() => setChartTab('monthly')}
-                  className={`px-3 py-1.5 transition-colors ${
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     chartTab === 'monthly'
-                      ? 'bg-slate-700 dark:bg-slate-200 text-white dark:text-slate-900'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-white dark:bg-slate-900 text-[#2a3547] dark:text-white shadow-sm'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-[#2a3547] dark:hover:text-white'
                   }`}
                 >
-                  Month
+                  Monthly
                 </button>
                 <button
                   type="button"
                   onClick={() => setChartTab('yearly')}
-                  className={`px-3 py-1.5 border-l border-slate-300 dark:border-slate-700 transition-colors ${
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                     chartTab === 'yearly'
-                      ? 'bg-slate-700 dark:bg-slate-200 text-white dark:text-slate-900'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-white dark:bg-slate-900 text-[#2a3547] dark:text-white shadow-sm'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-[#2a3547] dark:hover:text-white'
                   }`}
                 >
-                  Year
+                  Yearly
                 </button>
               </div>
               {hasPermission('reports.export') && (
                 <button
                   type="button"
                   onClick={handleQuickExport}
-                  title="Download CourtDairy CSV"
-                  className="inline-flex items-center justify-center rounded-md bg-[#5856d6] hover:bg-[#4846b8] text-white p-2 transition-colors"
-                  aria-label="Download CourtDairy CSV"
+                  title="Download CourtDairy summary CSV"
+                  aria-label="Download CourtDairy summary CSV"
+                  className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-800 transition-colors"
                 >
                   <Download className="w-4 h-4" />
                 </button>
@@ -504,554 +376,530 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={mainChartData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="coreuiBlueFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3399ff" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#3399ff" stopOpacity={0.01} />
-                  </linearGradient>
-                  <linearGradient id="coreuiGreenFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1b9e3e" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="#1b9e3e" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: tickColor, fontSize: 11 }}
-                  axisLine={{ stroke: gridStroke }}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fill: tickColor, fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                <Area
-                  type="monotone"
-                  dataKey="courtDairy"
-                  name="CourtDairy"
-                  stroke="#3399ff"
-                  strokeWidth={2}
-                  fill="url(#coreuiBlueFill)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="volumeBook"
-                  name="VolumnBook"
-                  stroke="#1b9e3e"
-                  strokeWidth={2}
-                  fill="url(#coreuiGreenFill)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="justiceSchedule"
-                  name="JusticeSchedule"
-                  stroke="#e55353"
-                  strokeWidth={1.75}
-                  strokeDasharray="5 4"
-                  fill="transparent"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* CoreUI 5-Column Progress Bar Footer */}
-        <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 px-5 sm:px-6 py-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-5 text-center">
-            {[
-              {
-                label: 'CourtDairy',
-                value: `${totalCourtDairy.toLocaleString()} (${pct(totalCourtDairy, totalRecords)}%)`,
-                percent: pct(totalCourtDairy, totalRecords),
-                color: 'bg-[#1b9e3e]',
-              },
-              {
-                label: 'VolumnBook',
-                value: `${totalVolumeBook.toLocaleString()} (${pct(totalVolumeBook, totalRecords)}%)`,
-                percent: pct(totalVolumeBook, totalRecords),
-                color: 'bg-[#3399ff]',
-              },
-              {
-                label: 'JusticeSchedule',
-                value: `${totalJusticeSchedules.toLocaleString()} (${pct(totalJusticeSchedules, totalRecords)}%)`,
-                percent: pct(totalJusticeSchedules, totalRecords),
-                color: 'bg-[#f9b115]',
-              },
-              {
-                label: 'Drafts Completed',
-                value: `${draftCompletedCount.toLocaleString()} (${pct(draftCompletedCount, totalVolumeBook)}%)`,
-                percent: pct(draftCompletedCount, totalVolumeBook),
-                color: 'bg-[#5856d6]',
-              },
-              {
-                label: 'Finals Completed',
-                value: `${finalCompletedCount.toLocaleString()} (${pct(finalCompletedCount, totalVolumeBook)}%)`,
-                percent: pct(finalCompletedCount, totalVolumeBook),
-                color: 'bg-[#e55353]',
-              },
-            ].map((stat) => (
-              <div key={stat.label} className="space-y-1.5">
-                <p className="text-xs text-slate-500 dark:text-slate-400">{stat.label}</p>
-                <p className="text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {stat.value}
-                </p>
-                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${stat.color}`}
-                    style={{ width: `${stat.percent}%` }}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-5 flex-1 items-center">
+            <div className="lg:col-span-8 h-[270px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={mainChartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barGap={4}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: tickColor, fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
                   />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fill: tickColor, fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: theme === 'dark' ? 'rgba(93,135,255,0.08)' : 'rgba(93,135,255,0.06)' }} />
+                  <Bar dataKey="courtDairy" name="CourtDairy" fill="#5D87FF" radius={[5, 5, 0, 0]} maxBarSize={18} />
+                  <Bar dataKey="volumeBook" name="VolumnBook" fill="#49BEFF" radius={[5, 5, 0, 0]} maxBarSize={18} />
+                  <Bar dataKey="justiceSchedule" name="JusticeSchedule" fill="#13DEB9" radius={[5, 5, 0, 0]} maxBarSize={18} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="lg:col-span-4 flex flex-col justify-between space-y-5 lg:border-l lg:border-slate-100 lg:dark:border-slate-800 lg:pl-6">
+              <div>
+                <p className="font-display text-2xl font-bold tabular-nums text-[#2a3547] dark:text-white leading-tight">
+                  {totalRecords.toLocaleString()}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Total live registry records
+                </p>
+              </div>
+
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#5D87FF] shrink-0" />
+                    <span className="text-xs text-slate-600 dark:text-slate-300 truncate">CourtDairy</span>
+                  </div>
+                  <span className="text-sm font-semibold tabular-nums text-[#2a3547] dark:text-white">
+                    {totalCourtDairy.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#49BEFF] shrink-0" />
+                    <span className="text-xs text-slate-600 dark:text-slate-300 truncate">VolumnBook</span>
+                  </div>
+                  <span className="text-sm font-semibold tabular-nums text-[#2a3547] dark:text-white">
+                    {totalVolumeBook.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#13DEB9] shrink-0" />
+                    <span className="text-xs text-slate-600 dark:text-slate-300 truncate">JusticeSchedule</span>
+                  </div>
+                  <span className="text-sm font-semibold tabular-nums text-[#2a3547] dark:text-white">
+                    {totalJusticeSchedules.toLocaleString()}
+                  </span>
                 </div>
               </div>
-            ))}
+
+              <button
+                type="button"
+                onClick={() => onNavigate('reports')}
+                className="w-full rounded-lg bg-brand-600 hover:bg-brand-700 text-white py-2.5 px-4 text-xs font-medium transition-colors whitespace-nowrap"
+              >
+                View Full Reports
+              </button>
+            </div>
           </div>
+        </section>
+
+        {/* Right Column: Donut Split + Sparkline Trend */}
+        <div className="xl:col-span-4 flex flex-col gap-5">
+          {/* Donut Breakdown Card */}
+          <section className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] p-5 sm:p-6 flex-1 flex flex-col justify-between">
+            <h2 className="font-display text-base font-semibold text-[#2a3547] dark:text-white">
+              Registry Breakdown
+            </h2>
+            <div className="flex items-center justify-between gap-4 mt-3">
+              <div className="space-y-2.5 min-w-0">
+                <div>
+                  <p className="font-display text-2xl font-bold tabular-nums text-[#2a3547] dark:text-white leading-none">
+                    {totalRecords.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Across 3 modules
+                  </p>
+                </div>
+                <div className="space-y-1.5 pt-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#5D87FF]" />
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                      CD {pct(totalCourtDairy, totalRecords)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#49BEFF]" />
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                      VB {pct(totalVolumeBook, totalRecords)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#13DEB9]" />
+                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                      JS {pct(totalJusticeSchedules, totalRecords)}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="w-[128px] h-[128px] shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={donutData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={38}
+                      outerRadius={56}
+                      strokeWidth={0}
+                      paddingAngle={totalRecords > 0 ? 2 : 0}
+                    >
+                      {donutData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    {totalRecords > 0 && <Tooltip contentStyle={tooltipStyle} />}
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </section>
+
+          {/* Sparkline Card (TailwindAdmin "Monthly Earnings" style) */}
+          <section className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] overflow-hidden flex flex-col justify-between">
+            <div className="p-5 sm:p-6 pb-2">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#2a3547] dark:text-white">
+                    Recent Entries
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Logged within last 30 days
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-[#e8f7ff] dark:bg-[#49beff]/15 text-[#0b6fa4] dark:text-[#7ed0ff] flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-3 flex items-baseline gap-2.5 flex-wrap">
+                <span className="font-display text-2xl font-bold tabular-nums text-[#2a3547] dark:text-white">
+                  {recentlyAddedCount.toLocaleString()}
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                  {totalResultCount} classified result(s)
+                </span>
+              </div>
+            </div>
+            <div className="h-[72px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={monthlyData} margin={{ top: 6, right: 0, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="taSparkFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#49BEFF" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#49BEFF" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <Tooltip contentStyle={tooltipStyle} />
+                  <Area
+                    type="monotone"
+                    dataKey="total"
+                    name="Entries"
+                    stroke="#49BEFF"
+                    strokeWidth={2}
+                    fill="url(#taSparkFill)"
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
         </div>
-      </section>
-
-      {/* Row 3: CoreUI 3-Column Brand/Module Split Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('court-dairy')}
-          className="text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden hover:border-[#0b4482] transition-colors shadow-xs"
-        >
-          <div className="h-20 bg-[#0b4482] flex items-center justify-center text-white gap-2.5">
-            <FileText className="w-7 h-7 opacity-95" />
-            <span className="font-display text-lg font-semibold tracking-tight">CourtDairy</span>
-          </div>
-          <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 py-4 text-center">
-            <div>
-              <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white">
-                {totalCourtDairy.toLocaleString()}
-              </p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                Total Entries
-              </p>
-            </div>
-            <div>
-              <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white">
-                {recentlyAddedCount.toLocaleString()}
-              </p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                Last 7 Days
-              </p>
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('volume-book')}
-          className="text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden hover:border-[#1b6bc2] transition-colors shadow-xs"
-        >
-          <div className="h-20 bg-[#1b6bc2] flex items-center justify-center text-white gap-2.5">
-            <BookOpenCheck className="w-7 h-7 opacity-95" />
-            <span className="font-display text-lg font-semibold tracking-tight">VolumnBook</span>
-          </div>
-          <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 py-4 text-center">
-            <div>
-              <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white">
-                {pendingDraftCount.toLocaleString()}
-              </p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                Draft Pending
-              </p>
-            </div>
-            <div>
-              <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white">
-                {pendingFinalCount.toLocaleString()}
-              </p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                Final Pending
-              </p>
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('justice-schedule')}
-          className="text-left rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden hover:border-[#0f766e] transition-colors shadow-xs"
-        >
-          <div className="h-20 bg-[#0f766e] flex items-center justify-center text-white gap-2.5">
-            <CalendarClock className="w-7 h-7 opacity-95" />
-            <span className="font-display text-lg font-semibold tracking-tight">JusticeSchedule</span>
-          </div>
-          <div className="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-800 py-4 text-center">
-            <div>
-              <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white">
-                {todayCount.toLocaleString()}
-              </p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                Today
-              </p>
-            </div>
-            <div>
-              <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white">
-                {upcomingCount.toLocaleString()}
-              </p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
-                Upcoming
-              </p>
-            </div>
-          </div>
-        </button>
       </div>
 
-      {/* Row 4: CoreUI "Traffic & Sales" style Summary + Breakdown + Records Table */}
-      <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-          <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-            Case Breakdown &amp; Recent Activity
-          </h2>
-          {hasPermission('logs.view') && (
-            <button
-              type="button"
-              onClick={() => onNavigate('activity-logs')}
-              className="text-xs font-medium text-[#0b4482] dark:text-brand-200 hover:underline inline-flex items-center gap-1"
-            >
-              <span>Full Audit Log</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-
-        {/* Two-column progress breakdown */}
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-8 border-b border-slate-200 dark:border-slate-800">
-          {/* Left: Top counters + Result distribution bars */}
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="rounded-md bg-slate-50 dark:bg-slate-800/40 px-4 py-2.5">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Today&apos;s Schedules</p>
-                <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white mt-0.5">
-                  {todayCount.toLocaleString()}
-                </p>
-              </div>
-              <div className="rounded-md bg-slate-50 dark:bg-slate-800/40 px-4 py-2.5">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Upcoming Schedules</p>
-                <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white mt-0.5">
-                  {upcomingCount.toLocaleString()}
-                </p>
-              </div>
+      {/* Row 3: 4/8 Asymmetric Operations Split */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+        {/* Timeline Card (TailwindAdmin "Recent Transactions") */}
+        <section className="xl:col-span-4 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] p-5 sm:p-6 flex flex-col">
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <h2 className="font-display text-base font-semibold text-[#2a3547] dark:text-white">
+              {timelineTab === 'schedules' ? 'Upcoming Schedules' : 'Recent Activity'}
+            </h2>
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setTimelineTab('schedules')}
+                className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${
+                  timelineTab === 'schedules'
+                    ? 'bg-white dark:bg-slate-900 text-[#2a3547] dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Schedules
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimelineTab('activity')}
+                className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors ${
+                  timelineTab === 'activity'
+                    ? 'bg-white dark:bg-slate-900 text-[#2a3547] dark:text-white shadow-sm'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Activity
+              </button>
             </div>
+          </div>
 
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Result Distribution (CourtDairy &amp; VolumnBook)
-              </p>
-              {combinedResults.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
-                  No case outcomes recorded yet. Progress bars will display once records are added.
-                </p>
+          <div className="flex-1">
+            {timelineTab === 'schedules' ? (
+              combinedSchedules.length === 0 ? (
+                <div className="py-10 text-center">
+                  <CalendarClock className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No upcoming schedules found.
+                  </p>
+                </div>
               ) : (
-                combinedResults.slice(0, 6).map((item, idx) => {
-                  const share = pct(item.count, totalResultCount);
-                  const barColors = [
-                    'bg-[#3399ff]',
-                    'bg-[#1b9e3e]',
-                    'bg-[#f9b115]',
-                    'bg-[#5856d6]',
-                    'bg-[#e55353]',
-                    'bg-[#64748b]',
-                  ];
-                  return (
-                    <div key={item.name} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-700 dark:text-slate-300 truncate pr-2">
-                          {item.name}
-                        </span>
-                        <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 shrink-0">
-                          {item.count} ({share}%)
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${barColors[idx % barColors.length]}`}
-                          style={{ width: `${share}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* Right: Recent User Activities */}
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="rounded-md bg-slate-50 dark:bg-slate-800/40 px-4 py-2.5">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Recently Added (7d)</p>
-                <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white mt-0.5">
-                  {recentlyAddedCount.toLocaleString()}
-                </p>
-              </div>
-              <div className="rounded-md bg-slate-50 dark:bg-slate-800/40 px-4 py-2.5">
-                <p className="text-xs text-slate-500 dark:text-slate-400">VolumnBook Completed</p>
-                <p className="font-mono tabular-nums text-xl font-semibold text-slate-900 dark:text-white mt-0.5">
-                  {finalCompletedCount.toLocaleString()}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3">
-                <History className="w-3.5 h-3.5 text-slate-400" />
-                <span>Recent User Activities</span>
-              </div>
-              {recentActivities.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
-                  Activity events will appear here automatically as staff work in CMS-System.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[210px] overflow-y-auto pr-1">
-                  {recentActivities.slice(0, 6).map((log) => (
-                    <li key={log.id} className="py-2 flex items-start justify-between gap-3 text-xs">
-                      <div className="min-w-0">
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          {log.userName}
-                        </span>
-                        <span className="text-slate-400 mx-1.5">·</span>
-                        <span className="text-[#0b4482] dark:text-brand-200 font-medium">
-                          {log.moduleName}
-                        </span>
-                        <p className="text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1">
-                          {log.description}
-                        </p>
-                      </div>
-                      <span className="font-mono tabular-nums text-[11px] text-slate-400 whitespace-nowrap shrink-0">
-                        {formatDateTimeDMY(log.createdAt, settings.timeFormat)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* CoreUI-style Tabbed Recent Records Table */}
-        <div className="px-5 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1 p-1 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setTableTab('court-dairy')}
-              className={`px-3 py-1 rounded transition-colors ${
-                tableTab === 'court-dairy'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Recent CourtDairy
-            </button>
-            <button
-              type="button"
-              onClick={() => setTableTab('volume-book')}
-              className={`px-3 py-1 rounded transition-colors ${
-                tableTab === 'volume-book'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Recent VolumnBook
-            </button>
-            <button
-              type="button"
-              onClick={() => setTableTab('schedule')}
-              className={`px-3 py-1 rounded transition-colors ${
-                tableTab === 'schedule'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              Today &amp; Upcoming Schedule
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate(
-                tableTab === 'court-dairy'
-                  ? 'court-dairy'
-                  : tableTab === 'volume-book'
-                    ? 'volume-book'
-                    : 'justice-schedule',
-              )
-            }
-            className="text-xs font-medium text-[#0b4482] dark:text-brand-200 hover:underline inline-flex items-center gap-1"
-          >
-            <span>Open Module</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-        </div>
-
-        <div className="overflow-x-auto mt-2">
-          {tableTab === 'court-dairy' &&
-            (recentCourtDairy.length === 0 ? (
-              <p className="px-5 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                No CourtDairy records yet. Added entries will appear here automatically.
-              </p>
-            ) : (
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400 border-y border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="px-5 py-2.5 font-semibold">Serial No</th>
-                    <th className="px-4 py-2.5 font-semibold">Case Number</th>
-                    <th className="px-4 py-2.5 font-semibold">Case Date</th>
-                    <th className="px-4 py-2.5 font-semibold">Dairy Date</th>
-                    <th className="px-4 py-2.5 font-semibold">Result</th>
-                    <th className="px-5 py-2.5 font-semibold">Remarks</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {recentCourtDairy.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      <td className="px-5 py-3 font-mono tabular-nums font-medium text-[#0b4482] dark:text-brand-200 whitespace-nowrap">
-                        {r.serialNo}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-white whitespace-nowrap">
-                        {r.caseNumber}
-                      </td>
-                      <td className="px-4 py-3 font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {formatDateDMY(r.caseDate)}
-                      </td>
-                      <td className="px-4 py-3 font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                        {formatDateDMY(r.dairyDate)}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                        {r.result}
-                      </td>
-                      <td className="px-5 py-3 text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
-                        {r.remarks || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ))}
-
-          {tableTab === 'volume-book' &&
-            (recentVolumeBook.length === 0 ? (
-              <p className="px-5 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                No VolumnBook records yet. Added entries will appear here automatically.
-              </p>
-            ) : (
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400 border-y border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="px-5 py-2.5 font-semibold">Serial No</th>
-                    <th className="px-4 py-2.5 font-semibold">Case No</th>
-                    <th className="px-4 py-2.5 font-semibold">Justice Name</th>
-                    <th className="px-4 py-2.5 font-semibold">Judgement</th>
-                    <th className="px-4 py-2.5 font-semibold">Stage Progress</th>
-                    <th className="px-5 py-2.5 font-semibold">Result</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {recentVolumeBook.map((r) => {
-                    const completedStages = [r.judgementDate, r.draftDate, r.finalDate, r.sentDate].filter(Boolean).length;
-                    const progress = Math.round((completedStages / 4) * 100);
+                <ul className="space-y-4">
+                  {combinedSchedules.map((sch, idx) => {
+                    const color = timelineNodes[idx % timelineNodes.length];
+                    const isToday = sch.scheduleDate === new Date().toISOString().slice(0, 10);
                     return (
-                      <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                        <td className="px-5 py-3 font-mono tabular-nums font-medium text-[#0b4482] dark:text-brand-200 whitespace-nowrap">
-                          {r.serialNo}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-white whitespace-nowrap">
-                          {r.caseNo}
-                        </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-300 truncate max-w-[160px]">
-                          {r.justiceName || '—'}
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                          {formatDateDMY(r.judgementDate)}
-                        </td>
-                        <td className="px-4 py-3 min-w-[160px]">
-                          <div className="flex items-center justify-between text-[11px] mb-1">
-                            <span className="font-mono tabular-nums font-semibold">{progress}%</span>
-                            <span className="text-slate-500">{completedStages}/4 dates</span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                progress === 100 ? 'bg-[#1b9e3e]' : progress >= 50 ? 'bg-[#3399ff]' : 'bg-[#f9b115]'
-                              }`}
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                        </td>
-                        <td className="px-5 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                          {r.result || 'Pending'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ))}
-
-          {tableTab === 'schedule' &&
-            (combinedSchedules.length === 0 ? (
-              <p className="px-5 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                No schedules recorded for today or upcoming dates.
-              </p>
-            ) : (
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400 border-y border-slate-200 dark:border-slate-800">
-                  <tr>
-                    <th className="px-5 py-2.5 font-semibold">Serial No</th>
-                    <th className="px-4 py-2.5 font-semibold">Date</th>
-                    <th className="px-4 py-2.5 font-semibold">Time</th>
-                    <th className="px-4 py-2.5 font-semibold">Venue</th>
-                    <th className="px-4 py-2.5 font-semibold">Description</th>
-                    <th className="px-5 py-2.5 font-semibold">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {combinedSchedules.map((s) => {
-                    const isToday = todaySchedules.some((t) => t.id === s.id);
-                    return (
-                      <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                        <td className="px-5 py-3 font-mono tabular-nums font-medium text-[#0b4482] dark:text-brand-200 whitespace-nowrap">
-                          {s.serialNo}
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {formatDateDMY(s.scheduleDate)}
-                        </td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {formatScheduleTime(s.scheduleTime, settings.timeFormat)}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-white whitespace-nowrap">
-                          {s.venue}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-300 truncate max-w-[240px]">
-                          {s.description}
-                        </td>
-                        <td className="px-5 py-3 whitespace-nowrap">
-                          {isToday ? (
-                            <span className="inline-flex items-center gap-1 text-[#0b4482] dark:text-brand-200 font-medium">
+                      <li key={sch.id} className="flex gap-3 text-xs">
+                        <div className="w-[74px] shrink-0 text-right tabular-nums text-slate-500 dark:text-slate-400 pt-0.5 leading-snug">
+                          <div>{formatScheduleTime(sch.scheduleTime, settings.timeFormat)}</div>
+                          <div className="text-[11px] text-slate-400">{formatDateDMY(sch.scheduleDate)}</div>
+                        </div>
+                        <div className="flex flex-col items-center shrink-0 pt-1">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border-2 bg-white dark:bg-[#11192c]"
+                            style={{ borderColor: color }}
+                          />
+                          {idx < combinedSchedules.length - 1 && (
+                            <span className="w-px flex-1 bg-slate-200 dark:bg-slate-700 mt-1 min-h-[24px]" />
+                          )}
+                        </div>
+                        <div className="min-w-0 pb-1">
+                          <p className="font-medium text-[#2a3547] dark:text-white truncate">
+                            {sch.venue}
+                          </p>
+                          <p className="text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            {sch.description}
+                          </p>
+                          {isToday && (
+                            <p className="text-[11px] font-medium text-brand-600 dark:text-brand-200 mt-0.5 inline-flex items-center gap-1">
                               <Clock className="w-3 h-3" />
                               Today
-                            </span>
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )
+            ) : recentActivities.length === 0 ? (
+              <div className="py-10 text-center">
+                <History className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No activity logs recorded yet.
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-4">
+                {recentActivities.slice(0, 6).map((act, idx) => {
+                  const color = timelineNodes[idx % timelineNodes.length];
+                  return (
+                    <li key={act.id} className="flex gap-3 text-xs">
+                      <div className="w-[74px] shrink-0 text-right tabular-nums text-slate-400 pt-0.5 leading-snug">
+                        {formatDateTimeDMY(act.createdAt, settings.timeFormat).split(' ').slice(1).join(' ')}
+                        <div className="text-[11px]">
+                          {formatDateTimeDMY(act.createdAt, settings.timeFormat).split(' ')[0] || ''}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-center shrink-0 pt-1">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border-2 bg-white dark:bg-[#11192c]"
+                          style={{ borderColor: color }}
+                        />
+                        {idx < Math.min(recentActivities.length, 6) - 1 && (
+                          <span className="w-px flex-1 bg-slate-200 dark:bg-slate-700 mt-1 min-h-[24px]" />
+                        )}
+                      </div>
+                      <div className="min-w-0 pb-1">
+                        <p className="font-medium text-[#2a3547] dark:text-white truncate">
+                          {act.action} · {act.moduleName}
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {act.description}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate(timelineTab === 'schedules' ? 'justice-schedule' : 'activity-logs')}
+            className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-brand-600 dark:text-brand-200 hover:text-brand-700 transition-colors"
+          >
+            <span>{timelineTab === 'schedules' ? 'Open JusticeSchedule' : 'View Activity Logs'}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </section>
+
+        {/* Recent Registry Records Table Card (TailwindAdmin "Top Projects") */}
+        <section className="xl:col-span-8 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] overflow-hidden flex flex-col">
+          <div className="p-5 sm:p-6 pb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#2a3547] dark:text-white">
+                Recent Registry Records
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Latest live entries across CourtDairy, VolumnBook, and JusticeSchedule
+              </p>
+            </div>
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              {(
+                [
+                  { id: 'court-dairy', label: 'CourtDairy' },
+                  { id: 'volume-book', label: 'VolumnBook' },
+                  { id: 'schedule', label: 'JusticeSchedule' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setTableTab(tab.id)}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    tableTab === tab.id
+                      ? 'bg-white dark:bg-slate-900 text-[#2a3547] dark:text-white shadow-sm'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-[#2a3547] dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto flex-1">
+            {tableTab === 'court-dairy' &&
+              (recentCourtDairy.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No CourtDairy records logged yet.
+                </div>
+              ) : (
+                <table className="w-full text-sm text-left">
+                  <thead className="border-y border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Serial No</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Case Number</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Case Date</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Dairy Date</th>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {recentCourtDairy.slice(0, 6).map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="px-5 py-3.5 tabular-nums font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">
+                          {r.serialNo}
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-[#2a3547] dark:text-white whitespace-nowrap">
+                          {r.caseNumber}
+                        </td>
+                        <td className="px-4 py-3.5 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {formatDateDMY(r.caseDate)}
+                        </td>
+                        <td className="px-4 py-3.5 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {formatDateDMY(r.dairyDate)}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {r.result}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ))}
+
+            {tableTab === 'volume-book' &&
+              (recentVolumeBook.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No VolumnBook records logged yet.
+                </div>
+              ) : (
+                <table className="w-full text-sm text-left">
+                  <thead className="border-y border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Serial No</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Case No</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Justice Name</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Draft Date</th>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Final Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {recentVolumeBook.slice(0, 6).map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="px-5 py-3.5 tabular-nums font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">
+                          {r.serialNo}
+                        </td>
+                        <td className="px-4 py-3.5 font-medium text-[#2a3547] dark:text-white whitespace-nowrap">
+                          {r.caseNo}
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 truncate max-w-[180px]">
+                          {r.justiceName || '—'}
+                        </td>
+                        <td className="px-4 py-3.5 tabular-nums whitespace-nowrap">
+                          {r.draftDate ? (
+                            <span className="text-slate-600 dark:text-slate-300">{formatDateDMY(r.draftDate)}</span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[#1b9e3e] font-medium">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Upcoming
-                            </span>
+                            <span className="text-amber-700 dark:text-amber-400 font-medium">Pending</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 tabular-nums whitespace-nowrap">
+                          {r.finalDate ? (
+                            <span className="text-slate-600 dark:text-slate-300">{formatDateDMY(r.finalDate)}</span>
+                          ) : (
+                            <span className="text-amber-700 dark:text-amber-400 font-medium">Pending</span>
                           )}
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ))}
-        </div>
-      </section>
+                    ))}
+                  </tbody>
+                </table>
+              ))}
+
+            {tableTab === 'schedule' &&
+              (combinedSchedules.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No upcoming JusticeSchedule entries yet.
+                </div>
+              ) : (
+                <table className="w-full text-sm text-left">
+                  <thead className="border-y border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Serial No</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Date</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Time</th>
+                      <th className="px-4 py-3 font-semibold whitespace-nowrap">Venue</th>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {combinedSchedules.map((s) => {
+                      const isToday = s.scheduleDate === new Date().toISOString().slice(0, 10);
+                      return (
+                        <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                          <td className="px-5 py-3.5 tabular-nums font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">
+                            {s.serialNo}
+                          </td>
+                          <td className="px-4 py-3.5 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {formatDateDMY(s.scheduleDate)}
+                          </td>
+                          <td className="px-4 py-3.5 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {formatScheduleTime(s.scheduleTime, settings.timeFormat)}
+                          </td>
+                          <td className="px-4 py-3.5 font-medium text-[#2a3547] dark:text-white whitespace-nowrap">
+                            {s.venue}
+                          </td>
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            {isToday ? (
+                              <span className="inline-flex items-center gap-1 text-brand-600 dark:text-brand-200 font-medium text-xs">
+                                <Clock className="w-3.5 h-3.5" />
+                                Today
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[#0a7b67] dark:text-[#5eead4] font-medium text-xs">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Upcoming
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ))}
+          </div>
+
+          <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400">
+              Showing latest entries from live database
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate(
+                  tableTab === 'court-dairy'
+                    ? 'court-dairy'
+                    : tableTab === 'volume-book'
+                      ? 'volume-book'
+                      : 'justice-schedule',
+                )
+              }
+              className="inline-flex items-center gap-1 font-medium text-brand-600 dark:text-brand-200 hover:text-brand-700 whitespace-nowrap"
+            >
+              <span>Open module</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 };

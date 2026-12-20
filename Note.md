@@ -2,6 +2,8 @@
 
 All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 
+> **Maintenance Rule:** Always append every future code change, fix, or update to this file with the next sequence number, date, local time, affected files, and a brief summary.
+
 ---
 
 ### 1. Dashboard Visual & Responsiveness Update

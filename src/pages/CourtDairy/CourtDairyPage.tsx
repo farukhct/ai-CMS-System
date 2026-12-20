@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   ArrowUpDown,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   FileText,
   Filter,
@@ -307,174 +311,196 @@ export const CourtDairyPage: React.FC = () => {
     setTimeout(() => window.print(), 80);
   };
 
+  const activeFilterCount = [
+    resultFilter,
+    caseDateFrom,
+    caseDateTo,
+    dairyDateFrom,
+    dairyDateTo,
+  ].filter(Boolean).length;
+  const pageStart = total === 0 ? 0 : (page - 1) * 15 + 1;
+  const pageEnd = Math.min(total, page * 15);
+
   return (
     <div className="space-y-5 font-sans text-sm">
       <ActionMessage message={statusMessage} onDismiss={() => setStatusMessage(null)} />
-      {/* Toolbar */}
-      <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Serial No, Case Number, Result, Description..."
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowFilters((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-              showFilters
-                ? 'border-brand-600 bg-brand-50 text-brand-800 dark:bg-brand-900/30 dark:text-brand-100'
-                : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Filter className="w-4 h-4" />
-            <span>Filters</span>
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
+      {/* Unified Toolbar Card */}
+      <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#11192c]/95 backdrop-blur-[2px] shadow-[0_2px_12px_-4px_rgba(42,53,71,0.06)] p-4 space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search Serial No, Case Number, Result, Description..."
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
+              />
+            </div>
             <button
               type="button"
-              onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-white dark:bg-[#11192c] text-[#2a3547] dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
+              onClick={() => setShowFilters((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showFilters || activeFilterCount > 0
+                  ? 'border-brand-200 dark:border-brand-700/70 bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-200'
+                  : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
-              <List className="w-4 h-4" />
-              <span>Table</span>
+              <Filter className="w-4 h-4" />
+              <span>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filters'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('calendar')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                viewMode === 'calendar'
-                  ? 'bg-white dark:bg-[#11192c] text-brand-600 dark:text-brand-200 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
-              }`}
-            >
-              <CalendarDays className="w-4 h-4" />
-              <span>Calendar</span>
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={handlePrintTable}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print Table</span>
-          </button>
-          {canCreate && (
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium whitespace-nowrap cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Record</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Expandable Filter Panel */}
-      {showFilters && (
-        <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Result
-              </label>
-              <select
-                value={resultFilter}
-                onChange={(e) => {
-                  setResultFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
+            {(activeFilterCount > 0 || search) && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-xs font-medium text-brand-600 dark:text-brand-200 hover:underline whitespace-nowrap cursor-pointer"
               >
-                <option value="">All Results</option>
-                {facets.results.map((r) => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Case Date From
-              </label>
-              <input
-                type="date"
-                value={caseDateFrom}
-                onChange={(e) => {
-                  setCaseDateFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Case Date To
-              </label>
-              <input
-                type="date"
-                value={caseDateTo}
-                onChange={(e) => {
-                  setCaseDateTo(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Dairy Date From
-              </label>
-              <input
-                type="date"
-                value={dairyDateFrom}
-                onChange={(e) => {
-                  setDairyDateFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Dairy Date To
-              </label>
-              <input
-                type="date"
-                value={dairyDateTo}
-                onChange={(e) => {
-                  setDairyDateTo(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
-              />
-            </div>
+                Reset
+              </button>
+            )}
           </div>
-          <div className="flex justify-end">
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-[#11192c] text-[#2a3547] dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
+                }`}
+              >
+                <List className="w-4 h-4" />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('calendar')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'calendar'
+                    ? 'bg-white dark:bg-[#11192c] text-brand-600 dark:text-brand-200 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
+                }`}
+              >
+                <CalendarDays className="w-4 h-4" />
+                <span>Calendar</span>
+              </button>
+            </div>
             <button
               type="button"
-              onClick={clearFilters}
-              className="text-sm font-medium text-brand-600 dark:text-brand-200 hover:underline"
+              onClick={handlePrintTable}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Clear all filters
+              <Printer className="w-4 h-4" />
+              <span>Print Table</span>
             </button>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={openCreate}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.22)] transition-colors px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Record</span>
+              </button>
+            )}
           </div>
         </div>
-      )}
+
+        {/* Expandable Inline Filter Drawer */}
+        {showFilters && (
+          <div className="pt-3.5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Result
+                </label>
+                <select
+                  value={resultFilter}
+                  onChange={(e) => {
+                    setResultFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
+                >
+                  <option value="">All Results</option>
+                  {facets.results.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Case Date From
+                </label>
+                <input
+                  type="date"
+                  value={caseDateFrom}
+                  onChange={(e) => {
+                    setCaseDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Case Date To
+                </label>
+                <input
+                  type="date"
+                  value={caseDateTo}
+                  onChange={(e) => {
+                    setCaseDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Dairy Date From
+                </label>
+                <input
+                  type="date"
+                  value={dairyDateFrom}
+                  onChange={(e) => {
+                    setDairyDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Dairy Date To
+                </label>
+                <input
+                  type="date"
+                  value={dairyDateTo}
+                  onChange={(e) => {
+                    setDairyDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>{activeFilterCount > 0 ? `${activeFilterCount} filter(s) active` : 'No advanced filters applied'}</span>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="font-medium text-brand-600 dark:text-brand-200 hover:underline cursor-pointer"
+              >
+                Clear all filters
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* CourtDairy Calendar View */}
       {viewMode === 'calendar' && (
@@ -545,18 +571,26 @@ export const CourtDairyPage: React.FC = () => {
       )}
 
       {/* Data Table Card */}
-      <div className={`no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden ${viewMode === 'calendar' ? 'hidden' : ''}`}>
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 dark:text-slate-400">
-          <span className="tabular-nums">
-            {total.toLocaleString()} record(s) found
-          </span>
+      <div className={`no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#11192c]/95 backdrop-blur-[2px] shadow-[0_2px_12px_-4px_rgba(42,53,71,0.06)] overflow-hidden ${viewMode === 'calendar' ? 'hidden' : ''}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 tabular-nums">
+            <span className="font-semibold text-[#2a3547] dark:text-slate-200">
+              {total.toLocaleString()} record{total === 1 ? '' : 's'}
+            </span>
+            {total > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Showing {pageStart}–{pageEnd}</span>
+              </>
+            )}
+          </div>
           <span>Dates formatted DD-MM-YYYY</span>
         </div>
 
         {loading ? (
-          <div className="p-8 space-y-3">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-9 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          <div className="p-5 space-y-2.5">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-10 rounded-lg bg-slate-100/90 dark:bg-slate-800/70 animate-pulse" />
             ))}
           </div>
         ) : records.length === 0 ? (
@@ -564,7 +598,7 @@ export const CourtDairyPage: React.FC = () => {
             icon={FileText}
             title="No CourtDairy records found"
             description={
-              debouncedSearch || resultFilter || caseDateFrom || caseDateTo || dairyDateFrom || dairyDateTo
+              debouncedSearch || activeFilterCount > 0
                 ? 'No entries match your active search or date filters.'
                 : 'Start recording daily court cases. Serial numbers are generated automatically on the server.'
             }
@@ -572,129 +606,228 @@ export const CourtDairyPage: React.FC = () => {
             onAction={canCreate ? openCreate : undefined}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full font-sans text-sm text-left">
-              <thead className="bg-slate-50/75 dark:bg-slate-800/45 text-sm text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80">
-                <tr>
-                  {[
-                    { key: 'serialNo', label: 'Serial No' },
-                    { key: 'caseDate', label: 'Case Date' },
-                    { key: 'caseNumber', label: 'Case Number' },
-                    { key: 'result', label: 'Result' },
-                    { key: 'dairyDate', label: 'Dairy Date' },
-                  ].map((col) => (
-                    <th key={col.key} className="px-4 py-3 font-semibold whitespace-nowrap">
+          <>
+            {/* Mobile Stacked List */}
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+              {records.map((rec) => (
+                <div key={rec.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold tabular-nums text-brand-600 dark:text-brand-300">
+                        {rec.serialNo}
+                      </p>
+                      <h3 className="text-sm font-semibold text-[#2a3547] dark:text-white mt-0.5 break-words">
+                        {rec.caseNumber}
+                      </h3>
+                    </div>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
+                      {rec.result}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <span>Case {formatDateDMY(rec.caseDate)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Dairy {formatDateDMY(rec.dairyDate)}</span>
+                  </div>
+                  {rec.description && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                      {rec.description}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-end gap-1 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPrintMode('record');
+                        setViewing(rec);
+                      }}
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                      aria-label={`View ${rec.serialNo}`}
+                    >
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintRecord(rec)}
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                      aria-label={`Print ${rec.serialNo}`}
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    {canEdit && (
                       <button
                         type="button"
-                        onClick={() => toggleSort(col.key)}
-                        className="inline-flex items-center gap-1 hover:text-brand-600 dark:hover:text-brand-200"
+                        onClick={() => openEdit(rec)}
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-200 transition-colors"
+                        aria-label={`Edit ${rec.serialNo}`}
                       >
-                        <span>{col.label}</span>
-                        <ArrowUpDown className="w-3 h-3 opacity-60" />
+                        <Pencil className="w-4 h-4" />
                       </button>
-                    </th>
-                  ))}
-                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Description</th>
-                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Remarks</th>
-                  <th className="px-4 py-3 font-semibold text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-brand-50/35 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3 tabular-nums text-sm font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">
-                      {rec.serialNo}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                      {formatDateDMY(rec.caseDate)}
-                    </td>
-                    <td className="px-4 py-3 text-sm font-medium text-slate-900 dark:text-white whitespace-nowrap">
-                      {rec.caseNumber}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                      {rec.result}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                      {formatDateDMY(rec.dairyDate)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300 max-w-[240px] truncate">
-                      {rec.description || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 max-w-[160px] truncate">
-                      {rec.remarks || '—'}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPrintMode('record');
-                            setViewing(rec);
-                          }}
-                          className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-                          title="View details"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePrintRecord(rec)}
-                          className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-                          title="Print record"
-                        >
-                          <Printer className="w-4 h-4" />
-                        </button>
-                        {canEdit && (
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(rec)}
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400 transition-colors"
+                        aria-label={`Delete ${rec.serialNo}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Data Table (Reports Format) */}
+            <div className="hidden md:block overflow-x-auto px-5 py-4">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="bg-brand-600 text-white">
+                    {[
+                      { key: 'serialNo', label: 'Serial No' },
+                      { key: 'caseDate', label: 'Case Date' },
+                      { key: 'caseNumber', label: 'Case Number' },
+                      { key: 'result', label: 'Result' },
+                      { key: 'dairyDate', label: 'Dairy Date' },
+                    ].map((col) => {
+                      const active = sortBy === col.key;
+                      return (
+                        <th key={col.key} className="px-3 py-2.5 font-semibold whitespace-nowrap border border-brand-800">
                           <button
                             type="button"
-                            onClick={() => openEdit(rec)}
-                            className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-200"
-                            title="Edit record"
+                            onClick={() => toggleSort(col.key)}
+                            className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              active
+                                ? 'text-white underline decoration-white/60 underline-offset-4'
+                                : 'text-white/95 hover:text-white'
+                            }`}
                           >
-                            <Pencil className="w-4 h-4" />
+                            <span>{col.label}</span>
+                            {active ? (
+                              sortDir === 'asc' ? (
+                                <ArrowUp className="w-3.5 h-3.5 text-white" />
+                              ) : (
+                                <ArrowDown className="w-3.5 h-3.5 text-white" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="w-3 h-3 text-white/65" />
+                            )}
                           </button>
-                        )}
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => setDeleting(rec)}
-                            className="p-1.5 rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                            title="Delete record"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                        </th>
+                      );
+                    })}
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap border border-brand-800">Description</th>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap border border-brand-800">Remarks</th>
+                    <th className="px-3 py-2.5 font-semibold text-right whitespace-nowrap border border-brand-800">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {records.map((rec, idx) => (
+                    <tr
+                      key={rec.id}
+                      className={`${
+                        idx % 2 === 1 ? 'bg-slate-50 dark:bg-slate-800/40' : 'bg-white dark:bg-slate-900'
+                      } hover:bg-brand-50/50 dark:hover:bg-slate-800/70 transition-colors`}
+                    >
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 font-mono tabular-nums font-semibold text-brand-700 dark:text-brand-300 whitespace-nowrap align-top">
+                        {rec.serialNo}
+                      </td>
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 font-mono tabular-nums text-slate-800 dark:text-slate-200 whitespace-nowrap align-top">
+                        {formatDateDMY(rec.caseDate)}
+                      </td>
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 font-medium text-slate-900 dark:text-white whitespace-nowrap align-top">
+                        {rec.caseNumber}
+                      </td>
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-200 whitespace-nowrap align-top">
+                        {rec.result}
+                      </td>
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 font-mono tabular-nums text-slate-800 dark:text-slate-200 whitespace-nowrap align-top">
+                        {formatDateDMY(rec.dairyDate)}
+                      </td>
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-200 align-top max-w-[280px]">
+                        {rec.description || '—'}
+                      </td>
+                      <td className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 text-slate-700 dark:text-slate-300 align-top max-w-[180px]">
+                        {rec.remarks || '—'}
+                      </td>
+                      <td className="px-2 py-1.5 border border-slate-200/80 dark:border-slate-800/80 whitespace-nowrap text-right align-top">
+                        <div className="inline-flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPrintMode('record');
+                              setViewing(rec);
+                            }}
+                            className="p-1.5 rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white transition-colors cursor-pointer"
+                            title="View details"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handlePrintRecord(rec)}
+                            className="p-1.5 rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-slate-700 dark:hover:text-white transition-colors cursor-pointer"
+                            title="Print record"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => openEdit(rec)}
+                              className="p-1.5 rounded-md text-slate-500 hover:bg-brand-100/70 hover:text-brand-700 dark:hover:bg-brand-500/20 dark:hover:text-brand-200 transition-colors cursor-pointer"
+                              title="Edit record"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleting(rec)}
+                              className="p-1.5 rounded-md text-slate-500 hover:bg-red-100/70 hover:text-red-700 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer"
+                              title="Delete record"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200/80 dark:border-slate-800/80 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800/80 text-xs">
             <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-              Page {page} of {totalPages}
+              Page <span className="font-semibold text-[#2a3547] dark:text-slate-200">{page}</span> of {totalPages}
+              <span aria-hidden="true" className="mx-2">·</span>
+              {total.toLocaleString()} total
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                Previous
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Previous</span>
               </button>
               <button
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                Next
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -856,40 +989,51 @@ export const CourtDairyPage: React.FC = () => {
         }
       >
         {viewing && (
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 font-sans text-sm">
-            <div>
-              <dt className="text-sm font-medium text-slate-500">Serial No</dt>
-              <dd className="font-semibold text-brand-600 dark:text-brand-200 mt-0.5 tabular-nums">{viewing.serialNo}</dd>
+          <div className="space-y-5 font-sans text-sm">
+            <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-xs font-semibold text-brand-600 dark:text-brand-300 tabular-nums">
+                  {viewing.serialNo}
+                </p>
+                <h3 className="font-display text-lg font-bold text-[#2a3547] dark:text-white mt-0.5 break-words">
+                  {viewing.caseNumber}
+                </h3>
+              </div>
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                {viewing.result}
+              </span>
             </div>
-            <div>
-              <dt className="text-sm font-medium text-slate-500">Case Number</dt>
-              <dd className="font-semibold text-slate-900 dark:text-white mt-0.5">{viewing.caseNumber}</dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-slate-500">Case Date</dt>
-              <dd className="tabular-nums mt-0.5">{formatDateDMY(viewing.caseDate)}</dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-slate-500">Dairy Date</dt>
-              <dd className="tabular-nums mt-0.5">{formatDateDMY(viewing.dairyDate)}</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-sm font-medium text-slate-500">Result</dt>
-              <dd className="mt-0.5 font-medium">{viewing.result}</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-sm font-medium text-slate-500">Description</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap text-slate-700 dark:text-slate-300">{viewing.description || '—'}</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-sm font-medium text-slate-500">Remarks</dt>
-              <dd className="mt-0.5 text-slate-700 dark:text-slate-300">{viewing.remarks || '—'}</dd>
-            </div>
-            <div className="sm:col-span-2 pt-3 border-t border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
-              <span>Created by {viewing.createdByName || 'System'} · {formatDateTimeDMY(viewing.createdAt, settings.timeFormat)}</span>
-              <span>Updated · {formatDateTimeDMY(viewing.updatedAt, settings.timeFormat)}</span>
-            </div>
-          </dl>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+              <div>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Case Date</dt>
+                <dd className="font-mono text-sm tabular-nums text-[#2a3547] dark:text-slate-100 mt-1">
+                  {formatDateDMY(viewing.caseDate)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Dairy Date</dt>
+                <dd className="font-mono text-sm tabular-nums text-[#2a3547] dark:text-slate-100 mt-1">
+                  {formatDateDMY(viewing.dairyDate)}
+                </dd>
+              </div>
+              <div className="sm:col-span-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Description</dt>
+                <dd className="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {viewing.description || '—'}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Remarks</dt>
+                <dd className="mt-1 text-slate-700 dark:text-slate-300">
+                  {viewing.remarks || '—'}
+                </dd>
+              </div>
+              <div className="sm:col-span-2 pt-3 border-t border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                <span>Created by {viewing.createdByName || 'System'} · {formatDateTimeDMY(viewing.createdAt, settings.timeFormat)}</span>
+                <span>Updated · {formatDateTimeDMY(viewing.updatedAt, settings.timeFormat)}</span>
+              </div>
+            </dl>
+          </div>
         )}
       </Modal>
 

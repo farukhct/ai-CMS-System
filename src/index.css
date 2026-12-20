@@ -105,11 +105,21 @@
     border: none !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+  }
+
+  .print-container .overflow-x-auto {
+    overflow: visible !important;
   }
 
   table.print-table {
     width: 100% !important;
     border-collapse: collapse !important;
+  }
+
+  table.print-table thead {
+    display: table-header-group !important;
   }
 
   table.print-table th,
@@ -120,6 +130,8 @@
     font-size: 10px !important;
     color: #0f172a !important;
     background: transparent !important;
+    white-space: normal !important;
+    word-break: break-word !important;
   }
 
   table.print-table th {

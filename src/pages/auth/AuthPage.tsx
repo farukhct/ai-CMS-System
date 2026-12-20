@@ -13,8 +13,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { apiFetch } from '../../services/api';
 
-const AUTH_ILLUSTRATION_IMG = '/src/assets/images/court_face_01.jpg';
-const CMS_EMBLEM_IMG = '/src/assets/images/cms_emblem_seal_1797689712584.jpg';
+const AUTH_ILLUSTRATION_IMG = '/assets/aistudio/supreme-court_5f006075.jpg';
+const CMS_EMBLEM_IMG = '/assets/aistudio/Logo_087b2dbc.jpg';
 const REMEMBER_STORAGE_KEY = 'cms_remembered_identifier';
 
 function readRememberedIdentifier(): { identifier: string; remembered: boolean } {
@@ -144,9 +144,15 @@ export const AuthPage: React.FC = () => {
 
   const labelClass = 'block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5';
 
-  const brandLockup = (
+  const renderBrandLockup = (onPhoto = false) => (
     <div className="flex items-center gap-3">
-      <div className="w-10 h-10 rounded-lg bg-white dark:bg-[#11192c] border border-brand-100 dark:border-slate-800 p-1 flex items-center justify-center shrink-0 shadow-xs">
+      <div
+        className={`w-10 h-10 rounded-lg p-1 flex items-center justify-center shrink-0 shadow-xs ${
+          onPhoto
+            ? 'bg-white/95 border border-white/30'
+            : 'bg-white border border-brand-100 dark:border-slate-700'
+        }`}
+      >
         {!sealFailed ? (
           <img
             src={CMS_EMBLEM_IMG}
@@ -160,10 +166,18 @@ export const AuthPage: React.FC = () => {
         )}
       </div>
       <div className="min-w-0">
-        <p className="font-display font-bold text-lg tracking-tight leading-none text-slate-900 dark:text-white whitespace-nowrap">
+        <p
+          className={`font-display font-bold text-lg tracking-tight leading-none whitespace-nowrap ${
+            onPhoto ? 'text-white drop-shadow-xs' : 'text-slate-900 dark:text-white'
+          }`}
+        >
           CMS-System
         </p>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 whitespace-nowrap">
+        <p
+          className={`text-xs mt-1 whitespace-nowrap ${
+            onPhoto ? 'text-slate-200 drop-shadow-xs' : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
           Court Management System
         </p>
       </div>
@@ -172,64 +186,54 @@ export const AuthPage: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-[#0b1120]">
-      {/* Left TailwindAdmin auth1 illustration & branding panel */}
-      <aside className="hidden lg:flex lg:col-span-7 xl:col-span-8 flex-col justify-between relative overflow-hidden bg-[#ebf1ff] dark:bg-[#0b1120] p-10 xl:p-14">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_14%,rgba(93,135,255,0.16),transparent_42%),radial-gradient(circle_at_88%_82%,rgba(73,190,255,0.14),transparent_40%)] dark:bg-[radial-gradient(circle_at_15%_15%,rgba(93,135,255,0.18),transparent_42%),radial-gradient(circle_at_85%_85%,rgba(73,190,255,0.08),transparent_40%)]"
-        />
+      {/* Left full-bleed court photography panel */}
+      <aside className="hidden lg:flex lg:col-span-7 xl:col-span-8 flex-col justify-between relative overflow-hidden bg-[#0b1120] p-10 xl:p-14">
+        {!illustrationFailed ? (
+          <>
+            <img
+              src={AUTH_ILLUSTRATION_IMG}
+              alt="Supreme Court of Bangladesh building"
+              referrerPolicy="no-referrer"
+              onError={() => setIllustrationFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/10 to-slate-950/85"
+            />
+          </>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(93,135,255,0.22),transparent_45%),radial-gradient(circle_at_85%_85%,rgba(73,190,255,0.12),transparent_42%)]"
+          />
+        )}
 
         <div className="relative z-10 flex items-center justify-between">
-          {brandLockup}
+          {renderBrandLockup(true)}
         </div>
 
-        <div className="relative z-10 flex flex-col items-center justify-center my-8">
-          <div className="w-full max-w-[560px]">
-            {!illustrationFailed ? (
-              <div className="overflow-hidden rounded-2xl dark:border dark:border-slate-800/80 dark:shadow-2xl dark:shadow-black/30">
-                <img
-                  src={AUTH_ILLUSTRATION_IMG}
-                  alt="Court registry dashboard and legal ledger illustration"
-                  referrerPolicy="no-referrer"
-                  onError={() => setIllustrationFailed(true)}
-                  className="w-full h-auto aspect-[4/3] object-cover dark:brightness-90 dark:contrast-105"
-                />
-              </div>
-            ) : (
-              <div className="aspect-[4/3] w-full rounded-2xl bg-white/80 dark:bg-[#11192c]/80 border border-brand-100 dark:border-slate-800 flex flex-col items-center justify-center p-10 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-500/15 flex items-center justify-center mb-5">
-                  <Scale className="w-8 h-8 text-brand-500" />
-                </div>
-                <p className="font-display text-xl font-semibold text-slate-900 dark:text-white">
-                  Court Registry Workspace
-                </p>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-xs">
-                  Centralized CourtDairy, VolumnBook, and JusticeSchedule management.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-6 text-center max-w-md">
-            <h2 className="font-display text-xl xl:text-2xl font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]">
+        <div className="relative z-10 space-y-5">
+          <div className="max-w-lg">
+            <h2 className="font-display text-2xl xl:text-3xl font-bold tracking-tight text-white [text-wrap:balance] drop-shadow-xs">
               Structured court registry administration
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+            <p className="text-sm text-slate-200 mt-2 leading-relaxed">
               Manage CourtDairy, VolumnBook, and JusticeSchedule records with automated
               serial numbering, audit trails, and role-based access control.
             </p>
           </div>
-        </div>
 
-        <div className="relative z-10 pt-5 border-t border-brand-200/70 dark:border-slate-800 flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium text-slate-700 dark:text-slate-300">
-            <span>{setupCourtName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{setupDivisionName}</span>
+          <div className="pt-5 border-t border-white/20 flex flex-col gap-1.5 text-xs text-slate-200">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium text-white">
+              <span>{setupCourtName}</span>
+              <span aria-hidden="true">·</span>
+              <span>{setupDivisionName}</span>
+            </div>
+            <p className="text-xs text-slate-300">
+              Develop by: Mohamamd Faruk Hossain, Contact: +8801726427751.
+            </p>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Develop by: Mohamamd Faruk Hossain, Contact: +8801726427751.
-          </p>
         </div>
       </aside>
 
@@ -237,7 +241,7 @@ export const AuthPage: React.FC = () => {
       <main className="lg:col-span-5 xl:col-span-4 flex flex-col justify-between min-h-screen bg-white dark:bg-[#11192c] lg:border-l border-slate-200/80 dark:border-slate-800/80 p-6 sm:p-10">
         {/* Top utility row */}
         <div className="flex items-center justify-between gap-4">
-          <div className="lg:hidden">{brandLockup}</div>
+          <div className="lg:hidden">{renderBrandLockup(false)}</div>
           <p className="hidden lg:block text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
             {needsSetup ? 'Initial Setup' : mode === 'forgot' ? 'Account Recovery' : 'Staff Sign In'}
           </p>

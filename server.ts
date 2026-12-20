@@ -2400,6 +2400,47 @@ app.get('/api/activity-logs', requireAuth, requirePermission('logs.view'), (req,
   });
 });
 
+app.delete('/api/activity-logs/:id', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    if (req.authUser!.roleName !== 'Super Admin') {
+      res.status(403).json({ error: 'Only a Super Admin can remove activity logs.' });
+      return;
+    }
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Invalid activity log ID.' });
+      return;
+    }
+    await runTransaction((state) => {
+      const idx = state.activityLogs.findIndex((l) => l.id === id);
+      if (idx === -1) {
+        throw Object.assign(new Error('Activity log entry not found.'), { status: 404 });
+      }
+      state.activityLogs.splice(idx, 1);
+    });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/activity-logs', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    if (req.authUser!.roleName !== 'Super Admin') {
+      res.status(403).json({ error: 'Only a Super Admin can remove activity logs.' });
+      return;
+    }
+    const removed = await runTransaction((state) => {
+      const count = state.activityLogs.length;
+      state.activityLogs = [];
+      return count;
+    });
+    res.json({ success: true, removed });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ---------- Settings ----------
 app.get('/api/settings', requireAuth, (_req, res) => {
   const state = getStateSnapshot();

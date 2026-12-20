@@ -32,7 +32,8 @@ import { apiFetch } from '../../services/api';
 import { formatDateTimeDMY } from '../../shared/dates';
 import { Modal } from '../common/Modal';
 
-const CMS_EMBLEM_IMG = '/src/assets/images/cms_emblem_seal_1797689712584.jpg';
+const CMS_EMBLEM_IMG = '/assets/aistudio/Logo_087b2dbc.jpg';
+const APP_WATERMARK_BG_IMG = '/assets/aistudio/hCTwatermark_b80a4d8a.jpg';
 
 interface NavItem {
   id: AppPage;
@@ -255,14 +256,14 @@ export const AppShell: React.FC<AppShellProps> = ({
             onBlur={hideMiniTip}
             className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
           >
-            <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-100 dark:border-brand-500/20 p-0.5 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200/80 dark:border-slate-700/80 p-1 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 shadow-xs">
               {!sealFailed ? (
                 <img
                   src={CMS_EMBLEM_IMG}
-                  alt="CMS-System seal"
+                  alt="Supreme Court of Bangladesh logo"
                   referrerPolicy="no-referrer"
                   onError={() => setSealFailed(true)}
-                  className="w-full h-full rounded-[10px] object-contain"
+                  className="w-full h-full rounded-[8px] object-contain"
                 />
               ) : (
                 <Scale className="w-5 h-5 text-brand-600 dark:text-brand-200" />
@@ -450,10 +451,24 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex bg-[#f6f8fb] dark:bg-[#0b1120] text-[#2a3547] dark:text-slate-100">
+    <div className="min-h-screen flex relative isolate bg-[#f6f8fb] dark:bg-[#0b1120] text-[#2a3547] dark:text-slate-100">
+      {/* Application Background Watermark (excluded from login page & print) */}
+      <div
+        aria-hidden="true"
+        className={`no-print pointer-events-none fixed inset-y-0 right-0 left-0 -z-10 overflow-hidden transition-[left] duration-200 ${
+          collapsed ? 'lg:left-[80px]' : 'lg:left-[260px]'
+        }`}
+      >
+        <img
+          src={APP_WATERMARK_BG_IMG}
+          alt=""
+          className="w-full h-full object-cover object-center opacity-90 mix-blend-multiply select-none dark:invert dark:contrast-150 dark:mix-blend-screen dark:opacity-25"
+        />
+      </div>
+
       {/* Desktop Mini / Expandable Sidebar */}
       <aside
-        className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white dark:bg-[#11192c] border-r border-slate-200/80 dark:border-slate-800/80 transition-[width] duration-200 ${
+        className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 z-20 h-screen bg-white dark:bg-[#11192c] border-r border-slate-200/80 dark:border-slate-800/80 transition-[width] duration-200 ${
           collapsed ? 'w-[80px]' : 'w-[260px]'
         }`}
       >

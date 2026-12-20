@@ -372,7 +372,7 @@ export function generatePdfBuffer(report: ReportPayload): Promise<Buffer> {
           `CMS-System  ·  Page ${i + 1} of ${range.count}`,
           startX,
           footerY,
-          { width: pageWidth, align: 'center' },
+          { width: pageWidth, align: 'center', lineBreak: false },
         );
     }
 

@@ -154,7 +154,7 @@ export const ReportsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print A4</span>
@@ -165,7 +165,7 @@ export const ReportsPage: React.FC = () => {
                 type="button"
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport('pdf')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-3 py-2 text-xs font-medium disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-3 py-2 text-xs font-medium disabled:opacity-50 whitespace-nowrap"
               >
                 <FileDown className="w-3.5 h-3.5" />
                 <span>{exporting === 'pdf' ? 'Building...' : 'PDF'}</span>
@@ -174,7 +174,7 @@ export const ReportsPage: React.FC = () => {
                 type="button"
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport('xlsx')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
                 <span>{exporting === 'xlsx' ? 'Building...' : 'Excel (.xlsx)'}</span>
@@ -183,7 +183,7 @@ export const ReportsPage: React.FC = () => {
                 type="button"
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport('docx')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>{exporting === 'docx' ? 'Building...' : 'Word (.docx)'}</span>
@@ -192,7 +192,7 @@ export const ReportsPage: React.FC = () => {
                 type="button"
                 disabled={Boolean(exporting)}
                 onClick={() => handleExport('csv')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 whitespace-nowrap"
               >
                 <FileBarChart2 className="w-3.5 h-3.5" />
                 <span>CSV</span>
@@ -203,7 +203,7 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Report Criteria Panel */}
-      <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+      <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -212,7 +212,7 @@ export const ReportsPage: React.FC = () => {
             <select
               value={reportType}
               onChange={(e) => setReportType(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
             >
               {REPORT_TYPES[moduleSlug].map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -229,7 +229,7 @@ export const ReportsPage: React.FC = () => {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-mono"
               />
             </div>
           )}
@@ -243,7 +243,7 @@ export const ReportsPage: React.FC = () => {
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-mono"
               />
             </div>
           )}
@@ -257,7 +257,7 @@ export const ReportsPage: React.FC = () => {
                 type="month"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-mono"
               />
             </div>
           )}
@@ -273,7 +273,7 @@ export const ReportsPage: React.FC = () => {
                 max={2100}
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-mono"
               />
             </div>
           )}
@@ -289,7 +289,7 @@ export const ReportsPage: React.FC = () => {
                   value={caseNo}
                   onChange={(e) => setCaseNo(e.target.value)}
                   placeholder="Optional filter"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
                 />
               </div>
             )}
@@ -303,7 +303,7 @@ export const ReportsPage: React.FC = () => {
                 <select
                   value={resultFilter}
                   onChange={(e) => setResultFilter(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
                 >
                   <option value="">All Results</option>
                   {report?.facets.results.map((r) => (
@@ -322,7 +322,7 @@ export const ReportsPage: React.FC = () => {
                 <select
                   value={justiceName}
                   onChange={(e) => setJusticeName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
                 >
                   <option value="">All Justices</option>
                   {report?.facets.justices.map((j) => (
@@ -335,8 +335,8 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Live Preview & Printable A4 Document */}
-      <div className="print-container rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
-        <div className="text-center border-b border-slate-200 dark:border-slate-800 pb-4 mb-5">
+      <div className="print-container rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-6">
+        <div className="text-center border-b border-slate-200/80 dark:border-slate-800/80 pb-4 mb-5">
           <h2 className="font-display text-lg font-bold text-brand-800 dark:text-brand-200">
             {report?.courtName || settings.courtName}
           </h2>
@@ -362,7 +362,7 @@ export const ReportsPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="print-table w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="bg-brand-700 text-white">
+                <tr className="bg-brand-600 text-white">
                   {report.headers.map((h) => (
                     <th key={h} className="px-3 py-2.5 font-semibold whitespace-nowrap border border-brand-800">
                       {h}
@@ -379,7 +379,7 @@ export const ReportsPage: React.FC = () => {
                     {row.map((val, cIdx) => (
                       <td
                         key={cIdx}
-                        className="px-3 py-2 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 align-top"
+                        className="px-3 py-2 border border-slate-200/80 dark:border-slate-800/80 text-slate-800 dark:text-slate-200 align-top"
                       >
                         {val}
                       </td>

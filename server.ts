@@ -88,17 +88,34 @@ app.use(
 );
 
 // Strict same-origin CORS reflection (never wildcard * on authenticated routes)
-app.use(
+const allowedAppOrigin = (() => {
+  const raw = process.env.APP_URL?.trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+})();
+
+app.use((req, res, next) => {
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       try {
         const originUrl = new URL(origin);
-        if (
-          originUrl.hostname === 'localhost' ||
-          originUrl.hostname === '127.0.0.1' ||
-          originUrl.hostname.endsWith('.run.app')
-        ) {
+        if (allowedAppOrigin && originUrl.origin === allowedAppOrigin) {
+          return callback(null, true);
+        }
+        const rawHost = (req.headers['x-forwarded-host'] || req.headers.host || '')
+          .toString()
+          .split(',')[0]
+          .trim()
+          .toLowerCase();
+        if (rawHost && originUrl.host.toLowerCase() === rawHost) {
+          return callback(null, true);
+        }
+        if (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1') {
           return callback(null, true);
         }
       } catch {
@@ -109,8 +126,8 @@ app.use(
     credentials: false,
     allowedHeaders: ['Content-Type', 'Authorization'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  }),
-);
+  })(req, res, next);
+});
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -155,6 +172,11 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
   const user = state.users.find((u) => u.id === payload.sub);
   if (!user || !user.isActive) {
     res.status(401).json({ error: 'Account is inactive or no longer exists.' });
+    return;
+  }
+  const tokenIssuedMs = typeof payload.iatMs === 'number' ? payload.iatMs : payload.iat * 1000;
+  if (typeof user.passwordChangedAt === 'number' && tokenIssuedMs < user.passwordChangedAt) {
+    res.status(401).json({ error: 'Your password was changed. Please sign in again.' });
     return;
   }
   req.authUser = toPublicUser(user, state.roles);
@@ -275,6 +297,9 @@ app.post('/api/auth/setup', authLimiter, async (req, res, next) => {
     const ip = getClientIp(req);
 
     const created = await runTransaction((state) => {
+      if (process.env.CMS_ADMIN_PASSWORD?.trim()) {
+        throw Object.assign(new Error('Initial Super Admin setup is managed by environment configuration.'), { status: 409 });
+      }
       if (state.users.length > 0) {
         throw Object.assign(new Error('Initial Super Admin setup has already been completed.'), { status: 409 });
       }
@@ -411,6 +436,9 @@ app.post('/api/auth/change-password', requireAuth, async (req: AuthedRequest, re
         throw Object.assign(new Error('Current password is incorrect.'), { status: 400 });
       }
       user.passwordHash = hashPassword(parsed.newPassword);
+      user.resetCodeHash = null;
+      user.resetCodeExpiresAt = null;
+      user.passwordChangedAt = Date.now();
       user.updatedAt = new Date().toISOString();
       addActivityLog(state, {
         userId: user.id,
@@ -422,7 +450,7 @@ app.post('/api/auth/change-password', requireAuth, async (req: AuthedRequest, re
         ipAddress: ip,
       });
     });
-    res.json({ success: true, message: 'Password updated successfully.' });
+    res.json({ success: true, message: 'Password updated successfully. Please sign in again.' });
   } catch (err) {
     next(err);
   }
@@ -1251,6 +1279,21 @@ app.put('/api/volume-book/:id', requireAuth, requirePermission('volume_book.edit
       const seqError = checkVolumeSequence(state.settings.enforceVolumeDateSequence, parsed);
       if (seqError) throw Object.assign(new Error(seqError), { status: 400 });
 
+      if (!parsed.allowDuplicate && parsed.judgementDate) {
+        const dup = state.volumeBook.find(
+          (r) =>
+            r.id !== id &&
+            r.caseNo.toLowerCase() === parsed.caseNo.toLowerCase() &&
+            r.judgementDate === parsed.judgementDate,
+        );
+        if (dup) {
+          throw Object.assign(
+            new Error(`A VolumnBook record for case "${parsed.caseNo}" with the same Judgement Date already exists (${dup.serialNo}).`),
+            { status: 409, code: 'DUPLICATE_RECORD' },
+          );
+        }
+      }
+
       const existing = state.volumeBook[idx];
       const nextItem: VolumeBookRecord = {
         ...existing,
@@ -1348,6 +1391,11 @@ app.post('/api/volume-book/import', requireAuth, requirePermission('volume_book.
         const check = volumeBookSchema.safeParse(candidate);
         if (!check.success) {
           errors.push(`Row ${lineNo}: ${formatZodError(check.error)}`);
+          return;
+        }
+        const seqError = checkVolumeSequence(state.settings.enforceVolumeDateSequence, check.data);
+        if (seqError) {
+          errors.push(`Row ${lineNo}: ${seqError}`);
           return;
         }
         const now = new Date().toISOString();
@@ -1713,8 +1761,9 @@ app.post('/api/justice-schedule/import', requireAuth, requirePermission('justice
 });
 
 // ---------- Global Advanced Search ----------
-app.get('/api/search', requireAuth, (req, res) => {
+app.get('/api/search', requireAuth, (req: AuthedRequest, res) => {
   const state = getStateSnapshot();
+  const perms = new Set(req.authUser?.permissions ?? []);
   const q = String(req.query.q ?? '').trim();
   const moduleFilter = String(req.query.module ?? 'all').trim();
   const dateFrom = parseAnyDateToIso(String(req.query.dateFrom ?? ''));
@@ -1730,6 +1779,13 @@ app.get('/api/search', requireAuth, (req, res) => {
     return exact ? text === target : text.includes(target);
   };
 
+  const inRange = (d: string) => {
+    if (!d) return false;
+    if (dateFrom && d < dateFrom) return false;
+    if (dateTo && d > dateTo) return false;
+    return true;
+  };
+
   interface SearchHit {
     module: 'CourtDairy' | 'VolumnBook' | 'JusticeSchedule';
     id: number;
@@ -1743,12 +1799,11 @@ app.get('/api/search', requireAuth, (req, res) => {
 
   const hits: SearchHit[] = [];
 
-  if (moduleFilter === 'all' || moduleFilter === 'court_dairy') {
+  if ((moduleFilter === 'all' || moduleFilter === 'court_dairy') && perms.has('court_dairy.view')) {
     for (const r of state.courtDairy) {
       if (resultFilter && r.result.toLowerCase() !== resultFilter) continue;
       if (justiceFilter) continue;
-      if (dateFrom && r.dairyDate < dateFrom && r.caseDate < dateFrom) continue;
-      if (dateTo && r.dairyDate > dateTo && r.caseDate > dateTo) continue;
+      if ((dateFrom || dateTo) && !inRange(r.dairyDate) && !inRange(r.caseDate)) continue;
       const fields = [
         r.serialNo,
         r.caseNumber,
@@ -1774,7 +1829,7 @@ app.get('/api/search', requireAuth, (req, res) => {
     }
   }
 
-  if (moduleFilter === 'all' || moduleFilter === 'volume_book') {
+  if ((moduleFilter === 'all' || moduleFilter === 'volume_book') && perms.has('volume_book.view')) {
     for (const r of state.volumeBook) {
       if (resultFilter && r.result.toLowerCase() !== resultFilter) continue;
       if (justiceFilter && !r.justiceName.toLowerCase().includes(justiceFilter)) continue;
@@ -1810,7 +1865,7 @@ app.get('/api/search', requireAuth, (req, res) => {
     }
   }
 
-  if (moduleFilter === 'all' || moduleFilter === 'justice_schedule') {
+  if ((moduleFilter === 'all' || moduleFilter === 'justice_schedule') && perms.has('justice_schedule.view')) {
     for (const r of state.justiceSchedule) {
       if (resultFilter || justiceFilter) continue;
       if (dateFrom && r.scheduleDate < dateFrom) continue;
@@ -1878,8 +1933,13 @@ function buildReportPayload(moduleSlug: string, query: Record<string, unknown>):
       rows = rows.filter((r) => r.result.toLowerCase() === resultFilter.toLowerCase());
       subtitle = `Result-wise Report (${resultFilter})`;
     } else {
-      if (dateFrom) rows = rows.filter((r) => r.dairyDate >= dateFrom || r.caseDate >= dateFrom);
-      if (dateTo) rows = rows.filter((r) => r.dairyDate <= dateTo || r.caseDate <= dateTo);
+      const inRange = (d: string) => {
+        if (!d) return false;
+        if (dateFrom && d < dateFrom) return false;
+        if (dateTo && d > dateTo) return false;
+        return true;
+      };
+      if (dateFrom || dateTo) rows = rows.filter((r) => inRange(r.dairyDate) || inRange(r.caseDate));
       if (resultFilter) rows = rows.filter((r) => r.result.toLowerCase() === resultFilter.toLowerCase());
       if (caseFilter) rows = rows.filter((r) => r.caseNumber.toLowerCase().includes(caseFilter));
       if (dateFrom || dateTo) subtitle = `Date Range: ${dateFrom ? formatDateDMY(dateFrom) : 'Start'} to ${dateTo ? formatDateDMY(dateTo) : 'Present'}`;
@@ -1941,8 +2001,18 @@ function buildReportPayload(moduleSlug: string, query: Record<string, unknown>):
       rows = rows.filter((r) => Boolean(r.sentDate));
       subtitle = 'Sent Records Report';
     } else {
-      if (dateFrom) rows = rows.filter((r) => (r.judgementDate || r.draftDate || r.finalDate || r.sentDate) >= dateFrom);
-      if (dateTo) rows = rows.filter((r) => (r.judgementDate || r.draftDate || r.finalDate || r.sentDate) <= dateTo);
+      if (dateFrom) {
+        rows = rows.filter((r) => {
+          const anyDate = r.judgementDate || r.draftDate || r.finalDate || r.sentDate;
+          return Boolean(anyDate) && anyDate >= dateFrom;
+        });
+      }
+      if (dateTo) {
+        rows = rows.filter((r) => {
+          const anyDate = r.judgementDate || r.draftDate || r.finalDate || r.sentDate;
+          return Boolean(anyDate) && anyDate <= dateTo;
+        });
+      }
       if (justiceFilter) rows = rows.filter((r) => r.justiceName.toLowerCase() === justiceFilter.toLowerCase());
       if (resultFilter) rows = rows.filter((r) => r.result.toLowerCase() === resultFilter.toLowerCase());
       if (caseFilter) rows = rows.filter((r) => r.caseNo.toLowerCase().includes(caseFilter));
@@ -2109,6 +2179,10 @@ app.put('/api/roles/:id', requireAuth, requirePermission('users.manage'), async 
     const validPerms = parsed.permissions.filter((p): p is PermissionName =>
       ALL_PERMISSIONS.includes(p as PermissionName),
     );
+    if (validPerms.length === 0) {
+      res.status(400).json({ error: 'At least one valid permission must be selected for a role.' });
+      return;
+    }
     const ip = getClientIp(req);
 
     const updatedRole = await runTransaction((state) => {
@@ -2210,6 +2284,9 @@ app.put('/api/users/:id', requireAuth, requirePermission('users.manage'), async 
       const user = state.users.find((u) => u.id === id);
       if (!user) throw Object.assign(new Error('User not found.'), { status: 404 });
 
+      if (user.roleId === 1 && req.authUser!.roleName !== 'Super Admin') {
+        throw Object.assign(new Error('Only a Super Admin can modify a Super Admin account.'), { status: 403 });
+      }
       if (parsed.roleId !== undefined && parsed.roleId === 1 && req.authUser!.roleName !== 'Super Admin') {
         throw Object.assign(new Error('Only a Super Admin can assign the Super Admin role.'), { status: 403 });
       }
@@ -2230,7 +2307,12 @@ app.put('/api/users/:id', requireAuth, requirePermission('users.manage'), async 
       if (parsed.email !== undefined) user.email = parsed.email;
       if (parsed.roleId !== undefined) user.roleId = parsed.roleId;
       if (parsed.isActive !== undefined) user.isActive = parsed.isActive;
-      if (parsed.resetPassword) user.passwordHash = hashPassword(parsed.resetPassword);
+      if (parsed.resetPassword) {
+        user.passwordHash = hashPassword(parsed.resetPassword);
+        user.resetCodeHash = null;
+        user.resetCodeExpiresAt = null;
+        user.passwordChangedAt = Date.now();
+      }
       user.updatedAt = new Date().toISOString();
 
       addActivityLog(state, {
@@ -2267,6 +2349,9 @@ app.delete('/api/users/:id', requireAuth, requirePermission('users.manage'), asy
       const idx = state.users.findIndex((u) => u.id === id);
       if (idx === -1) throw Object.assign(new Error('User not found.'), { status: 404 });
       const target = state.users[idx];
+      if (target.roleId === 1 && req.authUser!.roleName !== 'Super Admin') {
+        throw Object.assign(new Error('Only a Super Admin can delete a Super Admin account.'), { status: 403 });
+      }
       if (target.roleId === 1) {
         const supers = state.users.filter((u) => u.roleId === 1);
         if (supers.length <= 1) {
@@ -2623,23 +2708,17 @@ app.post('/api/backups/tables/:table/import', requireAuth, requirePermission('ba
     const ip = getClientIp(req);
     const result = await runTransaction((state) => {
       const errors: string[] = [];
-      let imported = 0;
+      const validCourtDairy: ReturnType<typeof courtDairySchema.parse>[] = [];
+      const validVolumeBook: ReturnType<typeof volumeBookSchema.parse>[] = [];
+      const validJusticeSchedule: ReturnType<typeof justiceScheduleSchema.parse>[] = [];
 
-      if (mode === 'replace') {
-        if (table === 'court-dairy') {
-          state.courtDairy = [];
-          state.sequences.serialCourtDairy = 0;
-        } else if (table === 'volume-book') {
-          state.volumeBook = [];
-          state.sequences.serialVolumeBook = 0;
-        } else {
-          state.justiceSchedule = [];
-          state.sequences.serialJusticeSchedule = 0;
-        }
-      }
-
+      // Validate all rows BEFORE clearing any existing data on replace
       rawRecords.forEach((raw, idx) => {
         const lineNo = format === 'csv' ? idx + 2 : idx + 1;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          errors.push(`Row ${lineNo}: Expected an object record.`);
+          return;
+        }
         const pick = (...keys: string[]): string => {
           for (const k of keys) {
             const v = raw[k];
@@ -2649,7 +2728,6 @@ app.post('/api/backups/tables/:table/import', requireAuth, requirePermission('ba
           }
           return '';
         };
-        const now = new Date().toISOString();
 
         if (table === 'court-dairy') {
           const check = courtDairySchema.safeParse({
@@ -2665,23 +2743,7 @@ app.post('/api/backups/tables/:table/import', requireAuth, requirePermission('ba
             errors.push(`Row ${lineNo}: ${formatZodError(check.error)}`);
             return;
           }
-          state.sequences.courtDairy += 1;
-          state.sequences.serialCourtDairy += 1;
-          state.courtDairy.push({
-            id: state.sequences.courtDairy,
-            serialNo: formatSerial(state.settings.serialPrefixCourtDairy, state.sequences.serialCourtDairy, check.data.dairyDate),
-            caseDate: check.data.caseDate,
-            caseNumber: check.data.caseNumber,
-            result: check.data.result,
-            dairyDate: check.data.dairyDate,
-            description: check.data.description,
-            remarks: check.data.remarks,
-            createdBy: req.authUser!.id,
-            updatedBy: req.authUser!.id,
-            createdAt: now,
-            updatedAt: now,
-          });
-          imported += 1;
+          validCourtDairy.push(check.data);
         } else if (table === 'volume-book') {
           const check = volumeBookSchema.safeParse({
             caseNo: pick('caseNo', 'Case No', 'Case Number', 'case_no'),
@@ -2698,29 +2760,12 @@ app.post('/api/backups/tables/:table/import', requireAuth, requirePermission('ba
             errors.push(`Row ${lineNo}: ${formatZodError(check.error)}`);
             return;
           }
-          state.sequences.volumeBook += 1;
-          state.sequences.serialVolumeBook += 1;
-          state.volumeBook.push({
-            id: state.sequences.volumeBook,
-            serialNo: formatSerial(
-              state.settings.serialPrefixVolumeBook,
-              state.sequences.serialVolumeBook,
-              check.data.judgementDate || undefined,
-            ),
-            caseNo: check.data.caseNo,
-            result: check.data.result,
-            judgementDate: check.data.judgementDate,
-            draftDate: check.data.draftDate,
-            finalDate: check.data.finalDate,
-            sentDate: check.data.sentDate,
-            remarks: check.data.remarks,
-            justiceName: check.data.justiceName,
-            createdBy: req.authUser!.id,
-            updatedBy: req.authUser!.id,
-            createdAt: now,
-            updatedAt: now,
-          });
-          imported += 1;
+          const seqError = checkVolumeSequence(state.settings.enforceVolumeDateSequence, check.data);
+          if (seqError) {
+            errors.push(`Row ${lineNo}: ${seqError}`);
+            return;
+          }
+          validVolumeBook.push(check.data);
         } else {
           const check = justiceScheduleSchema.safeParse({
             scheduleDate: pick('scheduleDate', 'Date', 'schedule_date'),
@@ -2733,24 +2778,101 @@ app.post('/api/backups/tables/:table/import', requireAuth, requirePermission('ba
             errors.push(`Row ${lineNo}: ${formatZodError(check.error)}`);
             return;
           }
-          state.sequences.justiceSchedule += 1;
-          state.sequences.serialJusticeSchedule += 1;
-          state.justiceSchedule.push({
-            id: state.sequences.justiceSchedule,
-            serialNo: formatSerial(state.settings.serialPrefixJusticeSchedule, state.sequences.serialJusticeSchedule, check.data.scheduleDate),
-            scheduleDate: check.data.scheduleDate,
-            scheduleTime: check.data.scheduleTime,
-            venue: check.data.venue,
-            description: check.data.description,
-            remarks: check.data.remarks,
+          validJusticeSchedule.push(check.data);
+        }
+      });
+
+      const imported =
+        table === 'court-dairy'
+          ? validCourtDairy.length
+          : table === 'volume-book'
+            ? validVolumeBook.length
+            : validJusticeSchedule.length;
+
+      if (mode === 'replace' && imported === 0) {
+        throw Object.assign(
+          new Error(`No valid rows found to replace ${TABLE_LABELS[table]}. Existing records were kept intact.`),
+          { status: 400 },
+        );
+      }
+
+      if (mode === 'replace') {
+        if (table === 'court-dairy') {
+          state.courtDairy = [];
+          state.sequences.serialCourtDairy = 0;
+        } else if (table === 'volume-book') {
+          state.volumeBook = [];
+          state.sequences.serialVolumeBook = 0;
+        } else {
+          state.justiceSchedule = [];
+          state.sequences.serialJusticeSchedule = 0;
+        }
+      }
+
+      const now = new Date().toISOString();
+      if (table === 'court-dairy') {
+        for (const data of validCourtDairy) {
+          state.sequences.courtDairy += 1;
+          state.sequences.serialCourtDairy += 1;
+          state.courtDairy.push({
+            id: state.sequences.courtDairy,
+            serialNo: formatSerial(state.settings.serialPrefixCourtDairy, state.sequences.serialCourtDairy, data.dairyDate),
+            caseDate: data.caseDate,
+            caseNumber: data.caseNumber,
+            result: data.result,
+            dairyDate: data.dairyDate,
+            description: data.description,
+            remarks: data.remarks,
             createdBy: req.authUser!.id,
             updatedBy: req.authUser!.id,
             createdAt: now,
             updatedAt: now,
           });
-          imported += 1;
         }
-      });
+      } else if (table === 'volume-book') {
+        for (const data of validVolumeBook) {
+          state.sequences.volumeBook += 1;
+          state.sequences.serialVolumeBook += 1;
+          state.volumeBook.push({
+            id: state.sequences.volumeBook,
+            serialNo: formatSerial(
+              state.settings.serialPrefixVolumeBook,
+              state.sequences.serialVolumeBook,
+              data.judgementDate || undefined,
+            ),
+            caseNo: data.caseNo,
+            result: data.result,
+            judgementDate: data.judgementDate,
+            draftDate: data.draftDate,
+            finalDate: data.finalDate,
+            sentDate: data.sentDate,
+            remarks: data.remarks,
+            justiceName: data.justiceName,
+            createdBy: req.authUser!.id,
+            updatedBy: req.authUser!.id,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      } else {
+        for (const data of validJusticeSchedule) {
+          state.sequences.justiceSchedule += 1;
+          state.sequences.serialJusticeSchedule += 1;
+          state.justiceSchedule.push({
+            id: state.sequences.justiceSchedule,
+            serialNo: formatSerial(state.settings.serialPrefixJusticeSchedule, state.sequences.serialJusticeSchedule, data.scheduleDate),
+            scheduleDate: data.scheduleDate,
+            scheduleTime: data.scheduleTime,
+            venue: data.venue,
+            description: data.description,
+            remarks: data.remarks,
+            createdBy: req.authUser!.id,
+            updatedBy: req.authUser!.id,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      }
 
       addActivityLog(state, {
         userId: req.authUser!.id,

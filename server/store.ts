@@ -26,6 +26,7 @@ export interface StoredUser {
   lastLogin: string | null;
   resetCodeHash?: string | null;
   resetCodeExpiresAt?: string | null;
+  passwordChangedAt?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -292,7 +293,15 @@ export function formatSerial(prefix: string, sequence: number, year?: string): s
 }
 
 export function toPublicUser(user: StoredUser, roles: RoleRecord[]): UserPublic {
-  const role = roles.find((r) => r.id === user.roleId) || roles[roles.length - 1];
+  const fallbackRole: RoleRecord =
+    roles.find((r) => r.roleName === 'Viewer') || {
+      id: 0,
+      roleName: 'Viewer',
+      description: 'Fallback read-only role',
+      permissions: [],
+      createdAt: user.createdAt,
+    };
+  const role = roles.find((r) => r.id === user.roleId) || fallbackRole;
   return {
     id: user.id,
     fullName: user.fullName,
@@ -462,17 +471,80 @@ export function validateBackupPayload(payload: unknown): DatabaseState {
     throw new Error('Backup file must include at least one user account.');
   }
 
+  for (const role of candidate.roles) {
+    if (
+      !role ||
+      typeof role !== 'object' ||
+      typeof (role as RoleRecord).id !== 'number' ||
+      !Number.isFinite((role as RoleRecord).id) ||
+      typeof (role as RoleRecord).roleName !== 'string' ||
+      !Array.isArray((role as RoleRecord).permissions)
+    ) {
+      throw new Error('Backup file contains an invalid role record.');
+    }
+  }
+
+  for (const user of candidate.users) {
+    if (
+      !user ||
+      typeof user !== 'object' ||
+      typeof (user as StoredUser).id !== 'number' ||
+      !Number.isFinite((user as StoredUser).id) ||
+      typeof (user as StoredUser).username !== 'string' ||
+      !(user as StoredUser).username.trim() ||
+      typeof (user as StoredUser).email !== 'string' ||
+      typeof (user as StoredUser).passwordHash !== 'string' ||
+      !(user as StoredUser).passwordHash.startsWith('scrypt$') ||
+      typeof (user as StoredUser).roleId !== 'number'
+    ) {
+      throw new Error('Backup file contains an invalid user record.');
+    }
+  }
+
+  const hasActiveSuperAdmin = (candidate.users as StoredUser[]).some(
+    (u) => u.roleId === 1 && u.isActive !== false,
+  );
+  if (!hasActiveSuperAdmin) {
+    throw new Error('Backup file must include at least one active Super Admin account.');
+  }
+
+  const maxId = (items: unknown[]): number =>
+    items.reduce<number>((max, item) => {
+      const id = item && typeof item === 'object' ? (item as { id?: unknown }).id : undefined;
+      return typeof id === 'number' && Number.isFinite(id) && id > max ? Math.floor(id) : max;
+    }, 0);
+
+  const safeSeq = (val: unknown, fallback: number, min: number): number => {
+    const num = typeof val === 'number' && Number.isFinite(val) && val >= 0 ? Math.floor(val) : fallback;
+    return Math.max(num, min);
+  };
+
   const base = createInitialState();
+  const rawSeq = (candidate.sequences && typeof candidate.sequences === 'object'
+    ? candidate.sequences
+    : {}) as Partial<DatabaseState['sequences']>;
+  const logs = Array.isArray(candidate.activityLogs) ? (candidate.activityLogs as ActivityLogRecord[]) : [];
+
   return {
     version: typeof candidate.version === 'number' ? candidate.version : 1,
-    sequences: { ...base.sequences, ...(candidate.sequences ?? {}) },
+    sequences: {
+      user: safeSeq(rawSeq.user, base.sequences.user, maxId(candidate.users)),
+      role: safeSeq(rawSeq.role, base.sequences.role, maxId(candidate.roles)),
+      courtDairy: safeSeq(rawSeq.courtDairy, base.sequences.courtDairy, maxId(candidate.courtDairy)),
+      volumeBook: safeSeq(rawSeq.volumeBook, base.sequences.volumeBook, maxId(candidate.volumeBook)),
+      justiceSchedule: safeSeq(rawSeq.justiceSchedule, base.sequences.justiceSchedule, maxId(candidate.justiceSchedule)),
+      activityLog: safeSeq(rawSeq.activityLog, base.sequences.activityLog, maxId(logs)),
+      serialCourtDairy: safeSeq(rawSeq.serialCourtDairy, base.sequences.serialCourtDairy, candidate.courtDairy.length),
+      serialVolumeBook: safeSeq(rawSeq.serialVolumeBook, base.sequences.serialVolumeBook, candidate.volumeBook.length),
+      serialJusticeSchedule: safeSeq(rawSeq.serialJusticeSchedule, base.sequences.serialJusticeSchedule, candidate.justiceSchedule.length),
+    },
     settings: { ...base.settings, ...(candidate.settings ?? {}) },
     roles: candidate.roles as RoleRecord[],
     users: candidate.users as StoredUser[],
     courtDairy: candidate.courtDairy as CourtDairyRecord[],
     volumeBook: candidate.volumeBook as VolumeBookRecord[],
     justiceSchedule: candidate.justiceSchedule as JusticeScheduleRecord[],
-    activityLogs: Array.isArray(candidate.activityLogs) ? (candidate.activityLogs as ActivityLogRecord[]) : [],
+    activityLogs: logs,
   };
 }
 

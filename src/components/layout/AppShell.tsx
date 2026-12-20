@@ -90,11 +90,15 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('cms-sidebar-collapsed') === '1';
+      const saved = localStorage.getItem('cms-sidebar-mode');
+      if (saved === 'expanded') return false;
+      if (saved === 'mini') return true;
+      return true; // Default to TailwindAdmin Minisidebar
     } catch {
-      return false;
+      return true;
     }
   });
+  const [hoverTip, setHoverTip] = useState<{ label: string; sub?: string; top: number; left: number } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sealFailed, setSealFailed] = useState(false);
   const [nowText, setNowText] = useState(() =>
@@ -121,11 +125,29 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem('cms-sidebar-collapsed', collapsed ? '1' : '0');
+      localStorage.setItem('cms-sidebar-mode', collapsed ? 'mini' : 'expanded');
     } catch {
       // ignore
     }
+    setHoverTip(null);
   }, [collapsed]);
+
+  const showMiniTip = (
+    e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>,
+    label: string,
+    sub?: string,
+  ) => {
+    if (!collapsed) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHoverTip({
+      label,
+      sub,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    });
+  };
+
+  const hideMiniTip = () => setHoverTip(null);
 
   useEffect(() => {
     const updateClock = () =>
@@ -145,6 +167,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   }, []);
 
   const loadNotifications = async () => {
+    if (!hasPermission('dashboard.view')) return;
     try {
       const data = await apiFetch<{
         todaySchedules: number;
@@ -163,7 +186,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   useEffect(() => {
     loadNotifications();
-  }, [activePage]);
+  }, [activePage, user?.id]);
 
   const totalAlerts =
     notifData.todaySchedules + notifData.pendingDraftCount + notifData.pendingFinalCount;
@@ -176,6 +199,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   const pageMeta = PAGE_LABELS[activePage];
+
+  const closePasswordModal = () => {
+    setPwOpen(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+  };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,11 +223,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      showToast('Password updated successfully.', 'success');
-      setPwOpen(false);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
+      closePasswordModal();
+      showToast('Password updated successfully. Please sign in again.', 'success');
+      await logout();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to change password.', 'error');
     } finally {
@@ -210,16 +238,24 @@ export const AppShell: React.FC<AppShellProps> = ({
     return (
       <div className="flex flex-col h-full">
         {/* Brand Header */}
-        <div className={`flex items-center h-[70px] px-5 shrink-0 ${showLabels ? 'justify-between' : 'justify-center px-3'}`}>
+        <div
+          className={`flex items-center h-[70px] shrink-0 border-b border-slate-100/80 dark:border-slate-800/60 ${
+            showLabels ? 'justify-between px-5' : 'justify-center px-2'
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
               onNavigate('dashboard');
               setMobileOpen(false);
             }}
-            className="flex items-center gap-3 min-w-0 text-left group"
+            onMouseEnter={(e) => !isMobileDrawer && showMiniTip(e, 'CMS-System', 'Dashboard')}
+            onMouseLeave={hideMiniTip}
+            onFocus={(e) => !isMobileDrawer && showMiniTip(e, 'CMS-System', 'Dashboard')}
+            onBlur={hideMiniTip}
+            className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
           >
-            <div className="w-9 h-9 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-100 dark:border-brand-500/20 p-0.5 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-500/15 border border-brand-100 dark:border-brand-500/20 p-0.5 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
               {!sealFailed ? (
                 <img
                   src={CMS_EMBLEM_IMG}
@@ -242,7 +278,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               aria-label="Close navigation menu"
             >
               <X className="w-5 h-5" />
@@ -251,14 +287,22 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
 
         {/* Navigation Groups */}
-        <nav className="flex-1 overflow-y-auto px-4 py-3 space-y-6" aria-label="Primary navigation">
+        <nav
+          className={`flex-1 overflow-y-auto py-4 space-y-5 ${showLabels ? 'px-4' : 'px-2.5'}`}
+          aria-label="Primary navigation"
+          onScroll={hideMiniTip}
+        >
           <div>
-            {showLabels && (
+            {showLabels ? (
               <p className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
                 Main Registry
               </p>
+            ) : (
+              <div className="flex justify-center mb-2" aria-hidden="true">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700" />
+              </div>
             )}
-            <ul className="space-y-1">
+            <ul className="space-y-1.5">
               {visibleMain.map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
@@ -269,15 +313,25 @@ export const AppShell: React.FC<AppShellProps> = ({
                       onClick={() => {
                         onNavigate(item.id);
                         setMobileOpen(false);
+                        hideMiniTip();
                       }}
-                      title={!showLabels ? item.label : undefined}
-                      className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${
+                      onMouseEnter={(e) => !isMobileDrawer && showMiniTip(e, item.label)}
+                      onMouseLeave={hideMiniTip}
+                      onFocus={(e) => !isMobileDrawer && showMiniTip(e, item.label)}
+                      onBlur={hideMiniTip}
+                      aria-label={item.label}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex items-center transition-all duration-150 whitespace-nowrap cursor-pointer ${
+                        showLabels
+                          ? 'w-full gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium'
+                          : 'w-[44px] h-[44px] mx-auto justify-center rounded-xl'
+                      } ${
                         active
-                          ? 'bg-brand-600 text-white shadow-[0_4px_12px_rgba(69,112,234,0.28)]'
-                          : 'text-[#2a3547] dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-500/10 dark:hover:text-brand-100'
-                      } ${!showLabels ? 'justify-center px-2.5' : ''}`}
+                          ? 'bg-brand-600 text-white shadow-[0_6px_16px_-4px_rgba(93,135,255,0.55)]'
+                          : 'text-[#2a3547] dark:text-slate-300 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-100'
+                      }`}
                     >
-                      <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+                      <Icon className={`w-[19px] h-[19px] shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                       {showLabels && <span className="truncate">{item.label}</span>}
                     </button>
                   </li>
@@ -288,12 +342,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {visibleAdmin.length > 0 && (
             <div>
-              {showLabels && (
+              {showLabels ? (
                 <p className="px-3 mb-2 text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500">
                   Administration
                 </p>
+              ) : (
+                <div className="w-6 h-px bg-slate-200 dark:bg-slate-800 mx-auto my-3" aria-hidden="true" />
               )}
-              <ul className="space-y-1">
+              <ul className="space-y-1.5">
                 {visibleAdmin.map((item) => {
                   const Icon = item.icon;
                   const active = activePage === item.id;
@@ -304,15 +360,25 @@ export const AppShell: React.FC<AppShellProps> = ({
                         onClick={() => {
                           onNavigate(item.id);
                           setMobileOpen(false);
+                          hideMiniTip();
                         }}
-                        title={!showLabels ? item.label : undefined}
-                        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 whitespace-nowrap ${
+                        onMouseEnter={(e) => !isMobileDrawer && showMiniTip(e, item.label)}
+                        onMouseLeave={hideMiniTip}
+                        onFocus={(e) => !isMobileDrawer && showMiniTip(e, item.label)}
+                        onBlur={hideMiniTip}
+                        aria-label={item.label}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex items-center transition-all duration-150 whitespace-nowrap cursor-pointer ${
+                          showLabels
+                            ? 'w-full gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium'
+                            : 'w-[44px] h-[44px] mx-auto justify-center rounded-xl'
+                        } ${
                           active
-                            ? 'bg-brand-600 text-white shadow-[0_4px_12px_rgba(69,112,234,0.28)]'
-                            : 'text-[#2a3547] dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-500/10 dark:hover:text-brand-100'
-                        } ${!showLabels ? 'justify-center px-2.5' : ''}`}
+                            ? 'bg-brand-600 text-white shadow-[0_6px_16px_-4px_rgba(93,135,255,0.55)]'
+                            : 'text-[#2a3547] dark:text-slate-300 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-100'
+                        }`}
                       >
-                        <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+                        <Icon className={`w-[19px] h-[19px] shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
                         {showLabels && <span className="truncate">{item.label}</span>}
                       </button>
                     </li>
@@ -323,8 +389,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           )}
         </nav>
 
-        {/* Bottom User Card (TailwindAdmin Signature) */}
-        <div className="p-4 shrink-0">
+        {/* Bottom User Card (Mini Avatar Rail or Expanded Profile Card) */}
+        <div className={`shrink-0 border-t border-slate-100/80 dark:border-slate-800/60 ${showLabels ? 'p-4' : 'py-3.5 px-2.5'}`}>
           {showLabels ? (
             <div className="rounded-xl bg-brand-50/90 dark:bg-slate-800/80 p-3 flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -343,7 +409,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => logout()}
-                className="p-2 rounded-lg text-brand-700 dark:text-brand-200 hover:bg-white dark:hover:bg-slate-700 transition-colors shrink-0"
+                className="p-2 rounded-lg text-brand-600 dark:text-brand-200 hover:bg-white dark:hover:bg-slate-700 transition-colors shrink-0 cursor-pointer"
                 title="Logout"
                 aria-label="Logout"
               >
@@ -351,15 +417,32 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="w-full flex items-center justify-center rounded-lg p-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-              title="Logout"
-              aria-label="Logout"
-            >
-              <LogOut className="w-[18px] h-[18px]" />
-            </button>
+            <div className="flex flex-col items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPwOpen(true)}
+                onMouseEnter={(e) => !isMobileDrawer && showMiniTip(e, user?.fullName || 'Account', user?.roleName)}
+                onMouseLeave={hideMiniTip}
+                onFocus={(e) => !isMobileDrawer && showMiniTip(e, user?.fullName || 'Account', user?.roleName)}
+                onBlur={hideMiniTip}
+                aria-label="Account settings"
+                className="w-10 h-10 rounded-full bg-brand-600 text-white text-xs font-semibold flex items-center justify-center shadow-[0_4px_12px_rgba(93,135,255,0.35)] hover:bg-brand-700 transition-colors cursor-pointer"
+              >
+                {(user?.fullName || 'U').charAt(0).toUpperCase()}
+              </button>
+              <button
+                type="button"
+                onClick={() => logout()}
+                onMouseEnter={(e) => !isMobileDrawer && showMiniTip(e, 'Logout')}
+                onMouseLeave={hideMiniTip}
+                onFocus={(e) => !isMobileDrawer && showMiniTip(e, 'Logout')}
+                onBlur={hideMiniTip}
+                aria-label="Logout"
+                className="w-10 h-10 flex items-center justify-center rounded-xl text-[#e8564a] hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-[18px] h-[18px]" />
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -368,14 +451,28 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="min-h-screen flex bg-[#f6f8fb] dark:bg-[#0b1120] text-[#2a3547] dark:text-slate-100">
-      {/* Desktop Sidebar */}
+      {/* Desktop Mini / Expandable Sidebar */}
       <aside
         className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white dark:bg-[#11192c] border-r border-slate-200/80 dark:border-slate-800/80 transition-[width] duration-200 ${
-          collapsed ? 'w-[76px]' : 'w-[260px]'
+          collapsed ? 'w-[80px]' : 'w-[260px]'
         }`}
       >
         {renderSidebarContent(false)}
       </aside>
+
+      {/* Unclipped Floating Tooltip for Mini Sidebar */}
+      {collapsed && hoverTip && (
+        <div
+          role="tooltip"
+          style={{ top: hoverTip.top, left: hoverTip.left }}
+          className="no-print hidden lg:block fixed -translate-y-1/2 z-[70] pointer-events-none rounded-lg bg-[#1e293b] dark:bg-[#1f2f4d] text-white px-3 py-1.5 shadow-[0_8px_24px_rgba(11,17,32,0.3)] whitespace-nowrap"
+        >
+          <p className="text-xs font-semibold leading-tight">{hoverTip.label}</p>
+          {hoverTip.sub && (
+            <p className="text-[11px] text-slate-300 leading-tight mt-0.5">{hoverTip.sub}</p>
+          )}
+        </div>
+      )}
 
       {/* Mobile Drawer */}
       {mobileOpen && (
@@ -403,11 +500,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setCollapsed((c) => !c)}
-              className="hidden lg:inline-flex p-2 -ml-1 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-slate-800 transition-colors"
-              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden lg:inline-flex p-2 -ml-1 rounded-full text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title={collapsed ? 'Expand sidebar' : 'Collapse to mini sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse to mini sidebar'}
             >
-              {collapsed ? <PanelLeftOpen className="w-[18px] h-[18px]" /> : <PanelLeftClose className="w-[18px] h-[18px]" />}
+              {collapsed ? <PanelLeftOpen className="w-[19px] h-[19px]" /> : <PanelLeftClose className="w-[19px] h-[19px]" />}
             </button>
 
             {/* Quick Global Search Bar */}
@@ -416,7 +513,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 e.preventDefault();
                 onGlobalSearchSubmit(globalSearchQuery);
               }}
-              className="hidden md:flex items-center w-[280px] lg:w-[340px] ml-1"
+              className="hidden md:flex items-center w-[240px] lg:w-[290px] ml-1"
             >
               <div className="relative w-full">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -426,10 +523,33 @@ export const AppShell: React.FC<AppShellProps> = ({
                   onChange={(e) => onGlobalSearchChange(e.target.value)}
                   placeholder="Search cases, serial no, justice..."
                   aria-label="Global search"
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-[#f6f8fb] dark:bg-slate-900/70 pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-[#f6f8fb] dark:bg-[#0b1120] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
                 />
               </div>
             </form>
+
+            {/* Topbar Quick Module Links (TailwindAdmin Minisidebar) */}
+            <nav className="hidden xl:flex items-center gap-1 ml-2" aria-label="Quick links">
+              {visibleMain
+                .filter((item) => item.id !== 'dashboard')
+                .map((item) => {
+                  const active = activePage === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-200'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 hover:text-brand-600 dark:hover:bg-slate-800/80 dark:hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+            </nav>
           </div>
 
           {/* Right Header Utilities */}
@@ -607,8 +727,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </header>
 
-        {/* Main Content Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto">
+        {/* Main Content Viewport — Wide Minisidebar Canvas */}
+        <main className="flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 max-w-[1600px] w-full mx-auto">
           {activePage !== 'dashboard' && (
             <div className="no-print mb-5 rounded-xl bg-brand-50/80 dark:bg-[#162036] border border-brand-100/80 dark:border-slate-800 px-5 py-4 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -640,7 +760,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Change Password Modal */}
       <Modal
         open={pwOpen}
-        onClose={() => setPwOpen(false)}
+        onClose={closePasswordModal}
         title="Change Account Password"
         subtitle="Minimum 8 characters required"
         maxWidthClass="max-w-md"
@@ -648,8 +768,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           <>
             <button
               type="button"
-              onClick={() => setPwOpen(false)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              onClick={closePasswordModal}
+              className="rounded-md border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium text-[#2a3547] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
               Cancel
             </button>
@@ -657,7 +777,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="submit"
               form="cms-change-password-form"
               disabled={pwBusy}
-              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              className="rounded-md bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold shadow-[0_4px_12px_rgba(69,112,234,0.2)] disabled:opacity-60 cursor-pointer"
             >
               {pwBusy ? 'Updating...' : 'Update Password'}
             </button>
@@ -666,7 +786,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       >
         <form id="cms-change-password-form" onSubmit={handlePasswordChange} className="space-y-4">
           <div>
-            <label htmlFor="pw-current" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+            <label htmlFor="pw-current" className="block text-sm font-semibold text-[#2a3547] dark:text-slate-200 mb-1.5">
               Current Password
             </label>
             <input
@@ -675,11 +795,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] px-3.5 py-2 text-sm text-[#2a3547] dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
           <div>
-            <label htmlFor="pw-new" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+            <label htmlFor="pw-new" className="block text-sm font-semibold text-[#2a3547] dark:text-slate-200 mb-1.5">
               New Password
             </label>
             <input
@@ -689,11 +809,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] px-3.5 py-2 text-sm text-[#2a3547] dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
           <div>
-            <label htmlFor="pw-confirm" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5">
+            <label htmlFor="pw-confirm" className="block text-sm font-semibold text-[#2a3547] dark:text-slate-200 mb-1.5">
               Confirm New Password
             </label>
             <input
@@ -703,7 +823,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               minLength={8}
               value={confirmNewPassword}
               onChange={(e) => setConfirmNewPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              className="w-full rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] px-3.5 py-2 text-sm text-[#2a3547] dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
         </form>

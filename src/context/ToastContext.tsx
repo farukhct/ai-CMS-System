@@ -62,13 +62,13 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TOAST_STYLES: Record<ToastType, string> = {
   success:
-    'bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200',
+    'bg-white dark:bg-[#162036] border-emerald-200 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200 shadow-[0_12px_32px_-12px_rgba(11,17,32,0.28)]',
   error:
-    'bg-white dark:bg-slate-900 border-red-300 dark:border-red-800 text-red-900 dark:text-red-200',
+    'bg-white dark:bg-[#162036] border-red-200 dark:border-red-500/40 text-red-900 dark:text-red-200 shadow-[0_12px_32px_-12px_rgba(11,17,32,0.28)]',
   warning:
-    'bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200',
+    'bg-white dark:bg-[#162036] border-amber-200 dark:border-amber-500/40 text-amber-900 dark:text-amber-200 shadow-[0_12px_32px_-12px_rgba(11,17,32,0.28)]',
   info:
-    'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100',
+    'bg-white dark:bg-[#162036] border-brand-100 dark:border-brand-500/40 text-[#2a3547] dark:text-slate-100 shadow-[0_12px_32px_-12px_rgba(11,17,32,0.28)]',
 };
 
 const TOAST_BADGE_STYLES: Record<ToastType, string> = {

@@ -90,7 +90,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-[#2a3547] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
             Close
           </button>
@@ -98,7 +98,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
             type="button"
             onClick={handleImport}
             disabled={busy || preview.rows.length === 0}
-            className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium disabled:opacity-50 whitespace-nowrap"
+            className="rounded-md bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 text-sm font-semibold shadow-sm shadow-brand-500/20 disabled:opacity-50 whitespace-nowrap cursor-pointer"
           >
             {busy ? 'Importing...' : `Import ${preview.rows.length} Row(s)`}
           </button>
@@ -106,9 +106,9 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
-          <div className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-100">
-            <FileSpreadsheet className="w-4 h-4 text-brand-700 dark:text-brand-200" />
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-brand-50/40 dark:bg-slate-950/60 p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-[#2a3547] dark:text-slate-100">
+            <FileSpreadsheet className="w-4 h-4 text-brand-500 dark:text-brand-200" />
             <span>Accepted Column Headings</span>
           </div>
           <p className="font-mono text-[11px]">{expectedColumns.join(', ')}</p>
@@ -118,8 +118,8 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
           </p>
         </div>
 
-        <label className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 py-6 px-4 cursor-pointer hover:border-brand-500 transition-colors">
-          <Upload className="w-5 h-5 text-slate-500 mb-1.5" />
+        <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-brand-200 dark:border-slate-700 bg-white dark:bg-slate-950 py-6 px-4 cursor-pointer hover:border-brand-500 hover:bg-brand-50/30 dark:hover:bg-brand-500/5 transition-colors">
+          <Upload className="w-5 h-5 text-brand-500 mb-1.5" />
           <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
             {fileName || 'Choose a CSV file from your computer'}
           </span>

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowUpDown,
   BookOpenCheck,
-  Copy,
   Eye,
   Filter,
   Pencil,
@@ -121,6 +120,7 @@ export const VolumnBookPage: React.FC = () => {
       setRecords(data.items);
       setTotal(data.total);
       setTotalPages(data.totalPages);
+      if (data.page !== page) setPage(data.page);
       setFacets(data.facets || { justices: [], results: [] });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to load VolumnBook records.', 'error');
@@ -148,12 +148,14 @@ export const VolumnBookPage: React.FC = () => {
 
   const openCreate = () => {
     setEditing(null);
+    setDupPrompt(null);
     setEntries([emptyForm()]);
     setFormOpen(true);
   };
 
   const openEdit = (rec: VolumeBookRecord) => {
     setEditing(rec);
+    setDupPrompt(null);
     setEntries([
       {
         caseNo: rec.caseNo,
@@ -173,30 +175,6 @@ export const VolumnBookPage: React.FC = () => {
     setEntries((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
   };
 
-  const addEntryRow = () => {
-    if (entries.length >= 50) {
-      showToast('Maximum 50 records can be added in one batch.', 'warning');
-      return;
-    }
-    setEntries((prev) => [...prev, emptyForm()]);
-  };
-
-  const duplicateEntryRow = (idx: number) => {
-    if (entries.length >= 50) {
-      showToast('Maximum 50 records can be added in one batch.', 'warning');
-      return;
-    }
-    setEntries((prev) => {
-      const next = [...prev];
-      next.splice(idx + 1, 0, { ...prev[idx] });
-      return next;
-    });
-  };
-
-  const removeEntryRow = (idx: number) => {
-    setEntries((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
-  };
-
   const submitForm = async (allowDuplicate = false) => {
     setSaving(true);
     try {
@@ -206,19 +184,12 @@ export const VolumnBookPage: React.FC = () => {
           body: JSON.stringify({ ...entries[0], allowDuplicate }),
         });
         notify(`VolumnBook record ${editing.serialNo} updated successfully.`, 'success');
-      } else if (entries.length === 1) {
+      } else {
         const created = await apiFetch<VolumeBookRecord>('/api/volume-book', {
           method: 'POST',
           body: JSON.stringify({ ...entries[0], allowDuplicate }),
         });
         notify(`VolumnBook record ${created.serialNo} added successfully.`, 'success');
-      } else {
-        const res = await apiFetch<{ count: number; created: VolumeBookRecord[] }>('/api/volume-book/bulk', {
-          method: 'POST',
-          body: JSON.stringify({ records: entries, allowDuplicate }),
-        });
-        const serials = res.created.map((r) => r.serialNo).join(', ');
-        notify(`Added ${res.count} VolumnBook records successfully (${serials}).`, 'success');
       }
       setDupPrompt(null);
       setFormOpen(false);
@@ -309,7 +280,7 @@ export const VolumnBookPage: React.FC = () => {
           <button
             type="button"
             onClick={handlePrintTable}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
           >
             <Printer className="w-4 h-4" />
             <span>Print Table</span>
@@ -318,7 +289,7 @@ export const VolumnBookPage: React.FC = () => {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Add Record</span>
@@ -336,7 +307,7 @@ export const VolumnBookPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Case No, Serial No, Justice Name, Result, dates..."
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
           />
         </div>
         <button
@@ -345,7 +316,7 @@ export const VolumnBookPage: React.FC = () => {
           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium whitespace-nowrap ${
             showFilters
               ? 'border-brand-600 bg-brand-50 text-brand-800 dark:bg-brand-900/30 dark:text-brand-100'
-              : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+              : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
           }`}
         >
           <Filter className="w-4 h-4" />
@@ -354,7 +325,7 @@ export const VolumnBookPage: React.FC = () => {
       </div>
 
       {showFilters && (
-        <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">
+        <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">Justice Name</label>
@@ -364,7 +335,7 @@ export const VolumnBookPage: React.FC = () => {
                   setJusticeFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               >
                 <option value="">All Justices</option>
                 {facets.justices.map((j) => (
@@ -380,7 +351,7 @@ export const VolumnBookPage: React.FC = () => {
                   setResultFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               >
                 <option value="">All Results</option>
                 {facets.results.map((r) => (
@@ -397,7 +368,7 @@ export const VolumnBookPage: React.FC = () => {
                   setJudgementFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -409,7 +380,7 @@ export const VolumnBookPage: React.FC = () => {
                   setJudgementTo(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -421,7 +392,7 @@ export const VolumnBookPage: React.FC = () => {
                   setDraftFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -433,7 +404,7 @@ export const VolumnBookPage: React.FC = () => {
                   setFinalFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -445,12 +416,12 @@ export const VolumnBookPage: React.FC = () => {
                   setSentFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
           <div className="flex justify-end">
-            <button type="button" onClick={clearFilters} className="text-sm font-medium text-brand-700 dark:text-brand-200 hover:underline">
+            <button type="button" onClick={clearFilters} className="text-sm font-medium text-brand-600 dark:text-brand-200 hover:underline">
               Clear all filters
             </button>
           </div>
@@ -458,8 +429,8 @@ export const VolumnBookPage: React.FC = () => {
       )}
 
       {/* Table */}
-      <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 text-sm text-slate-500 dark:text-slate-400">
+      <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 dark:text-slate-400">
           <span className="tabular-nums">{total.toLocaleString()} record(s) found</span>
           <span>Incomplete stage dates allowed for progressive updates</span>
         </div>
@@ -475,7 +446,7 @@ export const VolumnBookPage: React.FC = () => {
             icon={BookOpenCheck}
             title="No VolumnBook records found"
             description={
-              debouncedSearch || statusTab !== 'all' || justiceFilter || resultFilter
+              debouncedSearch || statusTab !== 'all' || justiceFilter || resultFilter || judgementFrom || judgementTo || draftFrom || finalFrom || sentFrom
                 ? 'No VolumnBook entries match the current filter criteria.'
                 : 'Track judgements from pronouncement through draft, finalization, and dispatch.'
             }
@@ -485,7 +456,7 @@ export const VolumnBookPage: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full font-sans text-sm text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 text-sm text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50/75 dark:bg-slate-800/45 text-sm text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80">
                 <tr>
                   {[
                     { key: 'serialNo', label: 'Serial No' },
@@ -501,7 +472,7 @@ export const VolumnBookPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => toggleSort(col.key)}
-                        className="inline-flex items-center gap-1 hover:text-brand-700 dark:hover:text-brand-200"
+                        className="inline-flex items-center gap-1 hover:text-brand-600 dark:hover:text-brand-200"
                       >
                         <span>{col.label}</span>
                         <ArrowUpDown className="w-3 h-3 opacity-60" />
@@ -514,8 +485,8 @@ export const VolumnBookPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-3.5 py-3 tabular-nums text-sm font-medium text-brand-700 dark:text-brand-200 whitespace-nowrap">
+                  <tr key={rec.id} className="hover:bg-brand-50/35 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="px-3.5 py-3 tabular-nums text-sm font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">
                       {rec.serialNo}
                     </td>
                     <td className="px-3.5 py-3 text-sm font-medium text-slate-900 dark:text-white whitespace-nowrap">
@@ -567,7 +538,7 @@ export const VolumnBookPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEdit(rec)}
-                            className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-900/40 dark:hover:text-brand-200"
+                            className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-200"
                             title="Edit record"
                           >
                             <Pencil className="w-4 h-4" />
@@ -593,7 +564,7 @@ export const VolumnBookPage: React.FC = () => {
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 dark:border-slate-800 text-sm">
+          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200/80 dark:border-slate-800/80 text-sm">
             <span className="text-slate-500 dark:text-slate-400 tabular-nums">
               Page {page} of {totalPages}
             </span>
@@ -602,7 +573,7 @@ export const VolumnBookPage: React.FC = () => {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Previous
               </button>
@@ -610,7 +581,7 @@ export const VolumnBookPage: React.FC = () => {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Next
               </button>
@@ -623,36 +594,15 @@ export const VolumnBookPage: React.FC = () => {
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        title={
-          editing
-            ? `Edit VolumnBook (${editing.serialNo})`
-            : entries.length > 1
-              ? `Add ${entries.length} VolumnBook Records`
-              : 'Add VolumnBook Record'
-        }
-        subtitle={
-          editing
-            ? 'Dates may be left blank and updated progressively as judgement processing advances'
-            : 'Dates may be left blank and updated progressively. Use "Add Another Record" to enter multiple cases at once.'
-        }
+        title={editing ? `Edit VolumnBook (${editing.serialNo})` : 'Add VolumnBook Record'}
+        subtitle="Dates may be left blank and updated progressively as judgement processing advances"
         maxWidthClass="max-w-4xl"
         footer={
           <>
-            {!editing && (
-              <button
-                type="button"
-                onClick={addEntryRow}
-                disabled={saving || entries.length >= 50}
-                className="mr-auto inline-flex items-center gap-1.5 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-500/10 px-3.5 py-2 text-sm font-medium text-brand-700 dark:text-brand-200 hover:bg-brand-100 dark:hover:bg-brand-500/20 disabled:opacity-50"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Another Record</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
@@ -662,13 +612,7 @@ export const VolumnBookPage: React.FC = () => {
               disabled={saving}
               className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
             >
-              {saving
-                ? 'Saving...'
-                : editing
-                  ? 'Update Record'
-                  : entries.length > 1
-                    ? `Save All (${entries.length})`
-                    : 'Save Record'}
+              {saving ? 'Saving...' : editing ? 'Update Record' : 'Save Record'}
             </button>
           </>
         }
@@ -693,44 +637,7 @@ export const VolumnBookPage: React.FC = () => {
           </datalist>
 
           {entries.map((entry, idx) => (
-            <div
-              key={idx}
-              className={
-                !editing && entries.length > 1
-                  ? 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60 p-4 space-y-4'
-                  : 'space-y-4'
-              }
-            >
-              {!editing && (
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Record {idx + 1}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => duplicateEntryRow(idx)}
-                      disabled={entries.length >= 50}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-brand-700 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-brand-500/15 disabled:opacity-40"
-                      title="Duplicate this row"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Duplicate</span>
-                    </button>
-                    {entries.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeEntryRow(idx)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                        title="Remove this row"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+            <div key={idx} className="space-y-4">
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -744,7 +651,7 @@ export const VolumnBookPage: React.FC = () => {
                     value={entry.caseNo}
                     onChange={(e) => updateEntry(idx, { caseNo: e.target.value })}
                     placeholder="e.g. Civil Appeal 412/2026"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                   />
                 </div>
                 <div>
@@ -758,7 +665,7 @@ export const VolumnBookPage: React.FC = () => {
                     value={entry.result}
                     onChange={(e) => updateEntry(idx, { result: e.target.value })}
                     placeholder="e.g. Allowed, Dismissed"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                   />
                 </div>
                 <div>
@@ -772,12 +679,12 @@ export const VolumnBookPage: React.FC = () => {
                     value={entry.justiceName}
                     onChange={(e) => updateEntry(idx, { justiceName: e.target.value })}
                     placeholder="e.g. Justice A. K. Rahman"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                   />
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-4 space-y-3">
+              <div className="rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-950/40 p-4 space-y-3">
                 <p className="text-sm text-slate-600 dark:text-slate-400">
                   Workflow dates: Judgement Date → Draft Date → Final Date → Sent Date
                   {settings.enforceVolumeDateSequence ? ' (sequence enforced by Settings)' : ' (optional sequence enforcement available in Settings)'}
@@ -820,7 +727,7 @@ export const VolumnBookPage: React.FC = () => {
                   value={entry.remarks}
                   onChange={(e) => updateEntry(idx, { remarks: e.target.value })}
                   placeholder="Dispatch reference, volume shelf number, or additional remarks"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                 />
               </div>
             </div>
@@ -838,7 +745,7 @@ export const VolumnBookPage: React.FC = () => {
             <button
               type="button"
               onClick={() => viewing && handlePrintRecord(viewing)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <Printer className="w-4 h-4" />
               <span>Print A4 Sheet</span>
@@ -846,7 +753,7 @@ export const VolumnBookPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewing(null)}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium"
             >
               Close
             </button>
@@ -857,7 +764,7 @@ export const VolumnBookPage: React.FC = () => {
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 font-sans text-sm">
             <div>
               <dt className="text-sm font-medium text-slate-500">Serial No</dt>
-              <dd className="font-semibold text-brand-700 dark:text-brand-200 mt-0.5 tabular-nums">{viewing.serialNo}</dd>
+              <dd className="font-semibold text-brand-600 dark:text-brand-200 mt-0.5 tabular-nums">{viewing.serialNo}</dd>
             </div>
             <div>
               <dt className="text-sm font-medium text-slate-500">Case No</dt>

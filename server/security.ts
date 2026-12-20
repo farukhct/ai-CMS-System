@@ -15,6 +15,7 @@ export interface SessionPayload {
   sub: number; // user id
   jti: string;
   iat: number;
+  iatMs?: number;
   exp: number;
 }
 
@@ -41,12 +42,14 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export function signSessionToken(userId: number, ttlHours = 12): { token: string; exp: number } {
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
   const exp = nowSec + Math.max(1, Math.min(168, ttlHours)) * 3600;
   const payload: SessionPayload = {
     sub: userId,
     jti: crypto.randomBytes(16).toString('hex'),
     iat: nowSec,
+    iatMs: nowMs,
     exp,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

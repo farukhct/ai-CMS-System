@@ -158,6 +158,11 @@ export const BackupPage: React.FC = () => {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Backup file exceeds the 10 MB upload limit.', 'error');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -298,7 +303,7 @@ export const BackupPage: React.FC = () => {
     <div className="space-y-5">
       {/* Storage Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4">
           <p className="text-xs font-medium text-slate-500">Live Records</p>
           <p className="font-mono tabular-nums text-2xl font-semibold mt-1">
             {totalRegistryRows.toLocaleString()}
@@ -307,29 +312,29 @@ export const BackupPage: React.FC = () => {
             {counts.courtDairy} CD · {counts.volumeBook} VB · {counts.justiceSchedule} JS
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4">
           <p className="text-xs font-medium text-slate-500">Database Size</p>
           <p className="font-mono tabular-nums text-2xl font-semibold mt-1">
             {storage ? formatBytes(storage.sizeBytes) : '—'}
           </p>
           <p className="text-[11px] text-slate-500 mt-1 truncate">{storage?.engine || 'Transactional Store'}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4">
           <p className="text-xs font-medium text-slate-500">Saved Snapshots</p>
           <p className="font-mono tabular-nums text-2xl font-semibold mt-1">{backups.length}</p>
           <p className="text-[11px] text-slate-500 mt-1">Pre-restore safety backups included</p>
         </div>
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-col justify-center gap-2">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4 flex flex-col justify-center gap-2">
           <button
             type="button"
             onClick={handleCreate}
             disabled={creating}
-            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white py-2 px-3 text-xs font-medium disabled:opacity-60"
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors py-2 px-3 text-xs font-medium disabled:opacity-60"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{creating ? 'Creating Snapshot...' : 'Create Backup Now'}</span>
           </button>
-          <label className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 py-1.5 px-3 text-xs font-medium cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
+          <label className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors py-1.5 px-3 text-xs font-medium cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
             <Upload className="w-3.5 h-3.5" />
             <span>Restore from File</span>
             <input type="file" accept=".json,application/json" onChange={handleFileSelect} className="sr-only" />
@@ -338,8 +343,8 @@ export const BackupPage: React.FC = () => {
       </div>
 
       {/* Table-Level Export / Import / Reset */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
               Individual Table Export, Import &amp; Reset
@@ -369,7 +374,7 @@ export const BackupPage: React.FC = () => {
                 className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-200 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-200 flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -384,7 +389,7 @@ export const BackupPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleTableExport(tbl.slug, 'json')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export JSON</span>
@@ -392,7 +397,7 @@ export const BackupPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleTableExport(tbl.slug, 'csv')}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>Export CSV</span>
@@ -400,7 +405,7 @@ export const BackupPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openTableImport(tbl)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-3 py-1.5 text-xs font-medium whitespace-nowrap"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>Import</span>
@@ -422,8 +427,8 @@ export const BackupPage: React.FC = () => {
       </section>
 
       {/* Backup History */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 text-sm font-semibold">
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80 text-sm font-semibold">
           Backup Snapshot History
         </div>
 
@@ -440,7 +445,7 @@ export const BackupPage: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50/75 dark:bg-slate-800/45 text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Snapshot File</th>
                   <th className="px-4 py-3 font-semibold">Created</th>
@@ -452,7 +457,7 @@ export const BackupPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {backups.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <tr key={b.id} className="hover:bg-brand-50/35 dark:hover:bg-slate-800/40">
                     <td className="px-4 py-3 font-mono text-slate-800 dark:text-slate-200 whitespace-nowrap">{b.filename}</td>
                     <td className="px-4 py-3 font-mono tabular-nums text-slate-500 whitespace-nowrap">
                       {formatDateTimeDMY(b.createdAt, settings.timeFormat)}
@@ -468,7 +473,11 @@ export const BackupPage: React.FC = () => {
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => apiDownload(`/api/backups/${encodeURIComponent(b.id)}/download`, b.filename)}
+                          onClick={() => {
+                            apiDownload(`/api/backups/${encodeURIComponent(b.id)}/download`, b.filename).catch(
+                              (err) => showToast(err instanceof Error ? err.message : 'Download failed.', 'error'),
+                            );
+                          }}
                           className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
                           title="Download JSON snapshot"
                         >
@@ -477,7 +486,7 @@ export const BackupPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setRestoring(b)}
-                          className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-900/40 dark:hover:text-brand-200"
+                          className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-200"
                           title="Restore this backup"
                         >
                           <RotateCcw className="w-4 h-4" />
@@ -512,7 +521,7 @@ export const BackupPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setImportTable(null)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
+              className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Cancel
             </button>
@@ -520,7 +529,7 @@ export const BackupPage: React.FC = () => {
               type="button"
               disabled={importBusy || !importContent.trim()}
               onClick={submitTableImport}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium disabled:opacity-50"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium disabled:opacity-50"
             >
               {importBusy ? 'Importing...' : importMode === 'replace' ? 'Backup & Replace' : 'Import Records'}
             </button>
@@ -536,7 +545,7 @@ export const BackupPage: React.FC = () => {
               <select
                 value={importFormat}
                 onChange={(e) => setImportFormat(e.target.value as 'json' | 'csv')}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               >
                 <option value="json">JSON (.json)</option>
                 <option value="csv">CSV (.csv)</option>
@@ -549,7 +558,7 @@ export const BackupPage: React.FC = () => {
               <select
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as 'append' | 'replace')}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               >
                 <option value="append">Append to existing rows</option>
                 <option value="replace">Replace entire table (auto-backups first)</option>
@@ -558,12 +567,12 @@ export const BackupPage: React.FC = () => {
           </div>
 
           {importFormat === 'csv' && importTable && (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800/80 rounded-lg p-2.5">
               Expected CSV columns: <span className="font-mono">{importTable.csvColumns}</span>
             </p>
           )}
 
-          <label className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950 py-6 px-4 cursor-pointer hover:border-brand-500 transition-colors">
+          <label className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-950 py-6 px-4 cursor-pointer hover:border-brand-500 transition-colors">
             <Upload className="w-5 h-5 text-slate-500 mb-1.5" />
             <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
               {importFileName || 'Select a .json or .csv file'}

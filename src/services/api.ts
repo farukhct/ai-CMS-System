@@ -73,6 +73,10 @@ export async function apiDownload(url: string, fallbackFilename: string): Promis
     headers.set('Authorization', `Bearer ${sessionToken}`);
   }
   const res = await fetch(url, { headers });
+  if (res.status === 401 && sessionToken) {
+    setSessionToken(null);
+    onUnauthorizedHandler?.();
+  }
   if (!res.ok) {
     let msg = `Download failed (${res.status})`;
     try {

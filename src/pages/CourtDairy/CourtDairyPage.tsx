@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowUpDown,
-  Copy,
+  CalendarDays,
   Eye,
   FileText,
   Filter,
+  List,
   Pencil,
   Plus,
   Printer,
@@ -22,6 +23,11 @@ import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DateField } from '../../components/common/DateField';
 import { EmptyState } from '../../components/common/EmptyState';
 import { PrintRecordSheet } from '../../components/common/PrintDocument';
+import {
+  RegistryCalendar,
+  getMonthBounds,
+  type CalendarEventItem,
+} from '../../components/common/RegistryCalendar';
 
 interface FormState {
   caseDate: string;
@@ -80,6 +86,14 @@ export const CourtDairyPage: React.FC = () => {
   const [printMode, setPrintMode] = useState<'table' | 'record'>('table');
   const [statusMessage, setStatusMessage] = useState<ActionMessageState | null>(null);
 
+  // Separate CourtDairy calendar state
+  const [viewMode, setViewMode] = useState<'table' | 'calendar'>('table');
+  const [calMonth, setCalMonth] = useState(() => getTodayIso().slice(0, 7));
+  const [calSelectedDate, setCalSelectedDate] = useState(() => getTodayIso());
+  const [calDateField, setCalDateField] = useState<'caseDate' | 'dairyDate'>('caseDate');
+  const [calRecords, setCalRecords] = useState<CourtDairyRecord[]>([]);
+  const [calLoading, setCalLoading] = useState(false);
+
   useEffect(() => {
     const t = setTimeout(() => {
       setDebouncedSearch(search);
@@ -110,6 +124,7 @@ export const CourtDairyPage: React.FC = () => {
       setRecords(data.items);
       setTotal(data.total);
       setTotalPages(data.totalPages);
+      if (data.page !== page) setPage(data.page);
       setFacets(data.facets || { results: [] });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to load CourtDairy records.', 'error');
@@ -121,6 +136,52 @@ export const CourtDairyPage: React.FC = () => {
   useEffect(() => {
     fetchRecords();
   }, [fetchRecords]);
+
+  const fetchCalendarRecords = useCallback(async () => {
+    if (viewMode !== 'calendar') return;
+    setCalLoading(true);
+    try {
+      const { from, to } = getMonthBounds(calMonth);
+      const collected: CourtDairyRecord[] = [];
+      let currentPage = 1;
+      let pages = 1;
+
+      do {
+        const qs = new URLSearchParams({
+          page: String(currentPage),
+          pageSize: '200',
+          sortBy: calDateField,
+          sortDir: 'asc',
+        });
+        if (calDateField === 'caseDate') {
+          qs.set('caseDateFrom', from);
+          qs.set('caseDateTo', to);
+        } else {
+          qs.set('dairyDateFrom', from);
+          qs.set('dairyDateTo', to);
+        }
+        if (debouncedSearch) qs.set('search', debouncedSearch);
+        if (resultFilter) qs.set('result', resultFilter);
+
+        const data = await apiFetch<PaginatedResponse<CourtDairyRecord>>(
+          `/api/court-dairy?${qs.toString()}`,
+        );
+        collected.push(...data.items);
+        pages = data.totalPages;
+        currentPage += 1;
+      } while (currentPage <= pages && currentPage <= 10);
+
+      setCalRecords(collected);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to load CourtDairy calendar.', 'error');
+    } finally {
+      setCalLoading(false);
+    }
+  }, [viewMode, calMonth, calDateField, debouncedSearch, resultFilter, showToast]);
+
+  useEffect(() => {
+    fetchCalendarRecords();
+  }, [fetchCalendarRecords]);
 
   const toggleSort = (col: string) => {
     if (sortBy === col) {
@@ -138,12 +199,27 @@ export const CourtDairyPage: React.FC = () => {
 
   const openCreate = () => {
     setEditing(null);
+    setDupPrompt(null);
     setEntries([emptyForm()]);
+    setFormOpen(true);
+  };
+
+  const openCreateForDate = (iso: string) => {
+    setEditing(null);
+    setDupPrompt(null);
+    setEntries([
+      {
+        ...emptyForm(),
+        caseDate: calDateField === 'caseDate' ? iso : getTodayIso(),
+        dairyDate: iso,
+      },
+    ]);
     setFormOpen(true);
   };
 
   const openEdit = (rec: CourtDairyRecord) => {
     setEditing(rec);
+    setDupPrompt(null);
     setEntries([
       {
         caseDate: rec.caseDate,
@@ -161,30 +237,6 @@ export const CourtDairyPage: React.FC = () => {
     setEntries((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
   };
 
-  const addEntryRow = () => {
-    if (entries.length >= 50) {
-      showToast('Maximum 50 records can be added in one batch.', 'warning');
-      return;
-    }
-    setEntries((prev) => [...prev, emptyForm()]);
-  };
-
-  const duplicateEntryRow = (idx: number) => {
-    if (entries.length >= 50) {
-      showToast('Maximum 50 records can be added in one batch.', 'warning');
-      return;
-    }
-    setEntries((prev) => {
-      const next = [...prev];
-      next.splice(idx + 1, 0, { ...prev[idx] });
-      return next;
-    });
-  };
-
-  const removeEntryRow = (idx: number) => {
-    setEntries((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
-  };
-
   const submitForm = async (allowDuplicate = false) => {
     setSaving(true);
     try {
@@ -194,23 +246,17 @@ export const CourtDairyPage: React.FC = () => {
           body: JSON.stringify({ ...entries[0], allowDuplicate }),
         });
         notify(`CourtDairy record ${editing.serialNo} updated successfully.`, 'success');
-      } else if (entries.length === 1) {
+      } else {
         const created = await apiFetch<CourtDairyRecord>('/api/court-dairy', {
           method: 'POST',
           body: JSON.stringify({ ...entries[0], allowDuplicate }),
         });
         notify(`CourtDairy record ${created.serialNo} added successfully.`, 'success');
-      } else {
-        const res = await apiFetch<{ count: number; created: CourtDairyRecord[] }>('/api/court-dairy/bulk', {
-          method: 'POST',
-          body: JSON.stringify({ records: entries, allowDuplicate }),
-        });
-        const serials = res.created.map((r) => r.serialNo).join(', ');
-        notify(`Added ${res.count} CourtDairy records successfully (${serials}).`, 'success');
       }
       setDupPrompt(null);
       setFormOpen(false);
       fetchRecords();
+      if (viewMode === 'calendar') fetchCalendarRecords();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'DUPLICATE_RECORD') {
         setDupPrompt(err.message);
@@ -231,6 +277,7 @@ export const CourtDairyPage: React.FC = () => {
       notify(`CourtDairy record ${deletedSerial} deleted successfully.`, 'success');
       setDeleting(null);
       fetchRecords();
+      if (viewMode === 'calendar') fetchCalendarRecords();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Delete failed.', 'error');
     } finally {
@@ -273,7 +320,7 @@ export const CourtDairyPage: React.FC = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Serial No, Case Number, Result, Description..."
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
             />
           </div>
           <button
@@ -282,7 +329,7 @@ export const CourtDairyPage: React.FC = () => {
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
               showFilters
                 ? 'border-brand-600 bg-brand-50 text-brand-800 dark:bg-brand-900/30 dark:text-brand-100'
-                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             <Filter className="w-4 h-4" />
@@ -291,10 +338,36 @@ export const CourtDairyPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                viewMode === 'table'
+                  ? 'bg-white dark:bg-[#11192c] text-[#2a3547] dark:text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
+              }`}
+            >
+              <List className="w-4 h-4" />
+              <span>Table</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                viewMode === 'calendar'
+                  ? 'bg-white dark:bg-[#11192c] text-brand-600 dark:text-brand-200 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
+              }`}
+            >
+              <CalendarDays className="w-4 h-4" />
+              <span>Calendar</span>
+            </button>
+          </div>
           <button
             type="button"
             onClick={handlePrintTable}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             <span>Print Table</span>
@@ -303,7 +376,7 @@ export const CourtDairyPage: React.FC = () => {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add Record</span>
@@ -314,7 +387,7 @@ export const CourtDairyPage: React.FC = () => {
 
       {/* Expandable Filter Panel */}
       {showFilters && (
-        <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">
+        <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] p-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label className="block text-sm font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -326,7 +399,7 @@ export const CourtDairyPage: React.FC = () => {
                   setResultFilter(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               >
                 <option value="">All Results</option>
                 {facets.results.map((r) => (
@@ -345,7 +418,7 @@ export const CourtDairyPage: React.FC = () => {
                   setCaseDateFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -359,7 +432,7 @@ export const CourtDairyPage: React.FC = () => {
                   setCaseDateTo(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -373,7 +446,7 @@ export const CourtDairyPage: React.FC = () => {
                   setDairyDateFrom(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -387,7 +460,7 @@ export const CourtDairyPage: React.FC = () => {
                   setDairyDateTo(e.target.value);
                   setPage(1);
                 }}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -395,7 +468,7 @@ export const CourtDairyPage: React.FC = () => {
             <button
               type="button"
               onClick={clearFilters}
-              className="text-sm font-medium text-brand-700 dark:text-brand-200 hover:underline"
+              className="text-sm font-medium text-brand-600 dark:text-brand-200 hover:underline"
             >
               Clear all filters
             </button>
@@ -403,9 +476,77 @@ export const CourtDairyPage: React.FC = () => {
         </div>
       )}
 
+      {/* CourtDairy Calendar View */}
+      {viewMode === 'calendar' && (
+        <RegistryCalendar
+          yearMonth={calMonth}
+          onYearMonthChange={setCalMonth}
+          selectedDate={calSelectedDate}
+          onSelectedDateChange={setCalSelectedDate}
+          loading={calLoading}
+          accent="cobalt"
+          emptyDayText={`No CourtDairy entries for this ${calDateField === 'caseDate' ? 'Case Date' : 'Dairy Date'}.`}
+          addLabel="Add Record"
+          headerControls={
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => setCalDateField('caseDate')}
+                className={`px-2.5 py-1 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  calDateField === 'caseDate'
+                    ? 'bg-white dark:bg-[#11192c] text-brand-600 dark:text-brand-200 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Case Date
+              </button>
+              <button
+                type="button"
+                onClick={() => setCalDateField('dairyDate')}
+                className={`px-2.5 py-1 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  calDateField === 'dairyDate'
+                    ? 'bg-white dark:bg-[#11192c] text-brand-600 dark:text-brand-200 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                Dairy Date
+              </button>
+            </div>
+          }
+          events={calRecords.map(
+            (rec): CalendarEventItem => ({
+              id: rec.id,
+              date: calDateField === 'caseDate' ? rec.caseDate : rec.dairyDate,
+              title: rec.caseNumber,
+              chipLabel: rec.caseNumber,
+              subtitle: rec.result ? `${rec.result}${rec.description ? ` · ${rec.description}` : ''}` : rec.description,
+              meta: `${rec.serialNo} · ${calDateField === 'caseDate' ? 'Dairy' : 'Case'} ${formatDateDMY(
+                calDateField === 'caseDate' ? rec.dairyDate : rec.caseDate,
+              )}`,
+            }),
+          )}
+          onSelectEvent={(id) => {
+            const found = calRecords.find((r) => r.id === id);
+            if (found) {
+              setPrintMode('record');
+              setViewing(found);
+            }
+          }}
+          onEditEvent={
+            canEdit
+              ? (id) => {
+                  const found = calRecords.find((r) => r.id === id);
+                  if (found) openEdit(found);
+                }
+              : undefined
+          }
+          onAddForDate={canCreate ? openCreateForDate : undefined}
+        />
+      )}
+
       {/* Data Table Card */}
-      <div className="no-print rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-800 text-sm text-slate-500 dark:text-slate-400">
+      <div className={`no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden ${viewMode === 'calendar' ? 'hidden' : ''}`}>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 dark:text-slate-400">
           <span className="tabular-nums">
             {total.toLocaleString()} record(s) found
           </span>
@@ -423,7 +564,7 @@ export const CourtDairyPage: React.FC = () => {
             icon={FileText}
             title="No CourtDairy records found"
             description={
-              debouncedSearch || resultFilter || caseDateFrom || dairyDateFrom
+              debouncedSearch || resultFilter || caseDateFrom || caseDateTo || dairyDateFrom || dairyDateTo
                 ? 'No entries match your active search or date filters.'
                 : 'Start recording daily court cases. Serial numbers are generated automatically on the server.'
             }
@@ -433,7 +574,7 @@ export const CourtDairyPage: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full font-sans text-sm text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 text-sm text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50/75 dark:bg-slate-800/45 text-sm text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80">
                 <tr>
                   {[
                     { key: 'serialNo', label: 'Serial No' },
@@ -446,7 +587,7 @@ export const CourtDairyPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => toggleSort(col.key)}
-                        className="inline-flex items-center gap-1 hover:text-brand-700 dark:hover:text-brand-200"
+                        className="inline-flex items-center gap-1 hover:text-brand-600 dark:hover:text-brand-200"
                       >
                         <span>{col.label}</span>
                         <ArrowUpDown className="w-3 h-3 opacity-60" />
@@ -460,8 +601,8 @@ export const CourtDairyPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-4 py-3 tabular-nums text-sm font-medium text-brand-700 dark:text-brand-200 whitespace-nowrap">
+                  <tr key={rec.id} className="hover:bg-brand-50/35 dark:hover:bg-slate-800/40 transition-colors">
+                    <td className="px-4 py-3 tabular-nums text-sm font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">
                       {rec.serialNo}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
@@ -507,7 +648,7 @@ export const CourtDairyPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEdit(rec)}
-                            className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-900/40 dark:hover:text-brand-200"
+                            className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-200"
                             title="Edit record"
                           >
                             <Pencil className="w-4 h-4" />
@@ -534,7 +675,7 @@ export const CourtDairyPage: React.FC = () => {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 dark:border-slate-800 text-sm">
+          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200/80 dark:border-slate-800/80 text-sm">
             <span className="text-slate-500 dark:text-slate-400 tabular-nums">
               Page {page} of {totalPages}
             </span>
@@ -543,7 +684,7 @@ export const CourtDairyPage: React.FC = () => {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Previous
               </button>
@@ -551,7 +692,7 @@ export const CourtDairyPage: React.FC = () => {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Next
               </button>
@@ -563,37 +704,23 @@ export const CourtDairyPage: React.FC = () => {
       {/* Add / Edit Modal */}
       <Modal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
-        title={
-          editing
-            ? `Edit CourtDairy (${editing.serialNo})`
-            : entries.length > 1
-              ? `Add ${entries.length} CourtDairy Records`
-              : 'Add CourtDairy Record'
-        }
+        onClose={() => {
+          setFormOpen(false);
+          setDupPrompt(null);
+        }}
+        title={editing ? `Edit CourtDairy (${editing.serialNo})` : 'Add CourtDairy Record'}
         subtitle={
           editing
             ? 'Update record details and save changes'
-            : 'Serial numbers are generated automatically by the server. Use "Add Another Record" to enter multiple cases at once.'
+            : 'Serial numbers are generated automatically by the server'
         }
         maxWidthClass="max-w-3xl"
         footer={
           <>
-            {!editing && (
-              <button
-                type="button"
-                onClick={addEntryRow}
-                disabled={saving || entries.length >= 50}
-                className="mr-auto inline-flex items-center gap-1.5 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-500/10 px-3.5 py-2 text-sm font-medium text-brand-700 dark:text-brand-200 hover:bg-brand-100 dark:hover:bg-brand-500/20 disabled:opacity-50"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Another Record</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
@@ -603,13 +730,7 @@ export const CourtDairyPage: React.FC = () => {
               disabled={saving}
               className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
             >
-              {saving
-                ? 'Saving...'
-                : editing
-                  ? 'Update Record'
-                  : entries.length > 1
-                    ? `Save All (${entries.length})`
-                    : 'Save Record'}
+              {saving ? 'Saving...' : editing ? 'Update Record' : 'Save Record'}
             </button>
           </>
         }
@@ -629,44 +750,7 @@ export const CourtDairyPage: React.FC = () => {
           </datalist>
 
           {entries.map((entry, idx) => (
-            <div
-              key={idx}
-              className={
-                !editing && entries.length > 1
-                  ? 'rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/60 p-4 space-y-4'
-                  : 'space-y-4'
-              }
-            >
-              {!editing && (entries.length > 1 || true) && (
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">
-                    Record {idx + 1}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => duplicateEntryRow(idx)}
-                      disabled={entries.length >= 50}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-brand-700 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-brand-500/15 disabled:opacity-40"
-                      title="Duplicate this row"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Duplicate</span>
-                    </button>
-                    {entries.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeEntryRow(idx)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                        title="Remove this row"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+            <div key={idx} className="space-y-4">
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <DateField
@@ -696,7 +780,7 @@ export const CourtDairyPage: React.FC = () => {
                     value={entry.caseNumber}
                     onChange={(e) => updateEntry(idx, { caseNumber: e.target.value })}
                     placeholder="e.g. Writ Petition No. 1204/2026"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                   />
                 </div>
                 <div>
@@ -711,7 +795,7 @@ export const CourtDairyPage: React.FC = () => {
                     value={entry.result}
                     onChange={(e) => updateEntry(idx, { result: e.target.value })}
                     placeholder="e.g. Heard, Disposed, Adjourned"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                   />
                 </div>
               </div>
@@ -725,7 +809,7 @@ export const CourtDairyPage: React.FC = () => {
                   value={entry.description}
                   onChange={(e) => updateEntry(idx, { description: e.target.value })}
                   placeholder="Summary of proceeding or order details"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                 />
               </div>
               <div>
@@ -738,7 +822,7 @@ export const CourtDairyPage: React.FC = () => {
                   value={entry.remarks}
                   onChange={(e) => updateEntry(idx, { remarks: e.target.value })}
                   placeholder="Optional internal registry remarks"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
                 />
               </div>
             </div>
@@ -756,7 +840,7 @@ export const CourtDairyPage: React.FC = () => {
             <button
               type="button"
               onClick={() => viewing && handlePrintRecord(viewing)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <Printer className="w-4 h-4" />
               <span>Print A4 Sheet</span>
@@ -764,7 +848,7 @@ export const CourtDairyPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewing(null)}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium"
             >
               Close
             </button>
@@ -775,7 +859,7 @@ export const CourtDairyPage: React.FC = () => {
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 font-sans text-sm">
             <div>
               <dt className="text-sm font-medium text-slate-500">Serial No</dt>
-              <dd className="font-semibold text-brand-700 dark:text-brand-200 mt-0.5 tabular-nums">{viewing.serialNo}</dd>
+              <dd className="font-semibold text-brand-600 dark:text-brand-200 mt-0.5 tabular-nums">{viewing.serialNo}</dd>
             </div>
             <div>
               <dt className="text-sm font-medium text-slate-500">Case Number</dt>
@@ -801,7 +885,7 @@ export const CourtDairyPage: React.FC = () => {
               <dt className="text-sm font-medium text-slate-500">Remarks</dt>
               <dd className="mt-0.5 text-slate-700 dark:text-slate-300">{viewing.remarks || '—'}</dd>
             </div>
-            <div className="sm:col-span-2 pt-3 border-t border-slate-200 dark:border-slate-800 text-sm text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
+            <div className="sm:col-span-2 pt-3 border-t border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 flex flex-wrap gap-x-4 gap-y-1">
               <span>Created by {viewing.createdByName || 'System'} · {formatDateTimeDMY(viewing.createdAt, settings.timeFormat)}</span>
               <span>Updated · {formatDateTimeDMY(viewing.updatedAt, settings.timeFormat)}</span>
             </div>

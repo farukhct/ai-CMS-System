@@ -49,6 +49,7 @@ export const UsersPage: React.FC = () => {
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<UserPublic | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -129,7 +130,8 @@ export const UsersPage: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    if (!deleting) return;
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true);
     try {
       await apiFetch(`/api/users/${deleting.id}`, { method: 'DELETE' });
       showToast(`Deleted user "${deleting.username}".`, 'success');
@@ -137,6 +139,8 @@ export const UsersPage: React.FC = () => {
       loadData();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Delete failed.', 'error');
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -192,7 +196,7 @@ export const UsersPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Add User</span>
@@ -201,13 +205,13 @@ export const UsersPage: React.FC = () => {
       </div>
 
       {tab === 'users' ? (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden">
           {loading ? (
             <div className="p-8 text-center text-sm text-slate-500">Loading user accounts...</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50/75 dark:bg-slate-800/45 text-xs text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Full Name</th>
                     <th className="px-4 py-3 font-semibold">Username</th>
@@ -220,11 +224,11 @@ export const UsersPage: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {users.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <tr key={u.id} className="hover:bg-brand-50/35 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-3 font-medium text-slate-900 dark:text-white whitespace-nowrap">{u.fullName}</td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">{u.username}</td>
                       <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">{u.email}</td>
-                      <td className="px-4 py-3 text-xs font-medium text-brand-700 dark:text-brand-200 whitespace-nowrap">{u.roleName}</td>
+                      <td className="px-4 py-3 text-xs font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap">{u.roleName}</td>
                       <td className="px-4 py-3 text-xs font-medium whitespace-nowrap">
                         <span className={u.isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
                           {u.isActive ? 'Active' : 'Inactive'}
@@ -235,24 +239,34 @@ export const UsersPage: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(u)}
-                            className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-900/40 dark:hover:text-brand-200"
-                            title="Edit user"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          {u.id !== currentUser?.id && (
+                          {!(u.roleName === 'Super Admin' && currentUser?.roleName !== 'Super Admin') ? (
                             <button
                               type="button"
-                              onClick={() => setDeleting(u)}
-                              className="p-1.5 rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                              title="Delete user"
+                              onClick={() => openEdit(u)}
+                              className="p-1.5 rounded-md text-slate-500 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-brand-500/15 dark:hover:text-brand-200"
+                              title="Edit user"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Pencil className="w-4 h-4" />
                             </button>
+                          ) : (
+                            <span
+                              className="text-[11px] text-slate-400 dark:text-slate-500 px-1.5"
+                              title="Only a Super Admin can manage this account"
+                            >
+                              Protected
+                            </span>
                           )}
+                          {u.id !== currentUser?.id &&
+                            !(u.roleName === 'Super Admin' && currentUser?.roleName !== 'Super Admin') && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleting(u)}
+                                className="p-1.5 rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                title="Delete user"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -263,13 +277,13 @@ export const UsersPage: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
             Super Admin permissions are locked to preserve system access. Changes apply immediately on server routes.
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50/75 dark:bg-slate-800/45 border-b border-slate-200/80 dark:border-slate-800/80">
                 <tr>
                   <th className="px-4 py-3 font-semibold text-slate-700 dark:text-slate-200">Permission</th>
                   {roles.map((r) => (
@@ -291,7 +305,7 @@ export const UsersPage: React.FC = () => {
                           disabled={role.roleName === 'Super Admin'}
                           onChange={() => toggleRolePermission(role, perm)}
                           aria-label={`${role.roleName} ${perm}`}
-                          className="rounded border-slate-300 text-brand-700 focus:ring-brand-600 disabled:opacity-50"
+                          className="rounded border-slate-300 text-brand-600 accent-brand-600 focus:ring-brand-500/30 disabled:opacity-50"
                         />
                       </td>
                     ))}
@@ -313,7 +327,7 @@ export const UsersPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium"
+              className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-4 py-2 text-sm font-medium"
             >
               Cancel
             </button>
@@ -321,7 +335,7 @@ export const UsersPage: React.FC = () => {
               type="submit"
               form="cms-user-form"
               disabled={saving}
-              className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              className="rounded-lg bg-brand-600 hover:bg-brand-700 text-white shadow-[0_4px_12px_rgba(69,112,234,0.2)] transition-colors px-4 py-2 text-sm font-medium disabled:opacity-60"
             >
               {saving ? 'Saving...' : editing ? 'Update Account' : 'Create Account'}
             </button>
@@ -337,7 +351,7 @@ export const UsersPage: React.FC = () => {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -348,7 +362,7 @@ export const UsersPage: React.FC = () => {
                 disabled={Boolean(editing)}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm disabled:opacity-60"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm disabled:opacity-60"
               />
             </div>
           </div>
@@ -360,7 +374,7 @@ export const UsersPage: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -368,7 +382,7 @@ export const UsersPage: React.FC = () => {
               <select
                 value={roleId}
                 onChange={(e) => setRoleId(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
               >
                 {roles.map((r) => (
                   <option
@@ -392,7 +406,7 @@ export const UsersPage: React.FC = () => {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
             />
           </div>
           <label className="inline-flex items-center gap-2 text-sm">
@@ -400,7 +414,7 @@ export const UsersPage: React.FC = () => {
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="rounded border-slate-300 text-brand-700"
+              className="rounded border-slate-300 text-brand-600"
             />
             <span>Account is active</span>
           </label>
@@ -413,8 +427,11 @@ export const UsersPage: React.FC = () => {
         message={`Delete account "${deleting?.username}" (${deleting?.fullName})?`}
         confirmLabel="Delete Account"
         danger
+        busy={deleteBusy}
         onConfirm={handleDelete}
-        onCancel={() => setDeleting(null)}
+        onCancel={() => {
+          if (!deleteBusy) setDeleting(null);
+        }}
       />
     </div>
   );

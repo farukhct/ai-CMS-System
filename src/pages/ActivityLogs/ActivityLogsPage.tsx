@@ -47,6 +47,7 @@ export const ActivityLogsPage: React.FC = () => {
       setItems(data.items);
       setTotal(data.total);
       setTotalPages(data.totalPages);
+      if (data.page !== page) setPage(data.page);
       setFacets(data.facets || { modules: [], actions: [] });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to load activity logs.', 'error');
@@ -69,7 +70,7 @@ export const ActivityLogsPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search user, action, record ID, description, IP..."
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-sm"
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] pl-9 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors pr-3 py-2 text-sm"
           />
         </div>
         <select
@@ -78,7 +79,7 @@ export const ActivityLogsPage: React.FC = () => {
             setModuleName(e.target.value);
             setPage(1);
           }}
-          className="md:col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+          className="md:col-span-3 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
         >
           <option value="">All Modules</option>
           {facets.modules.map((m) => (
@@ -91,7 +92,7 @@ export const ActivityLogsPage: React.FC = () => {
             setAction(e.target.value);
             setPage(1);
           }}
-          className="md:col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+          className="md:col-span-3 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#11192c] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm"
         >
           <option value="">All Actions</option>
           {facets.actions.map((a) => (
@@ -100,8 +101,8 @@ export const ActivityLogsPage: React.FC = () => {
         </select>
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 text-xs font-mono tabular-nums text-slate-500">
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#11192c] shadow-[0_2px_10px_-4px_rgba(42,53,71,0.05)] overflow-hidden">
+        <div className="px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 text-xs font-mono tabular-nums text-slate-500">
           {total.toLocaleString()} audit event(s)
         </div>
 
@@ -116,7 +117,7 @@ export const ActivityLogsPage: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50/75 dark:bg-slate-800/45 text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80">
                 <tr>
                   <th className="px-4 py-3 font-semibold whitespace-nowrap">Timestamp</th>
                   <th className="px-4 py-3 font-semibold whitespace-nowrap">User</th>
@@ -129,12 +130,12 @@ export const ActivityLogsPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {items.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <tr key={log.id} className="hover:bg-brand-50/35 dark:hover:bg-slate-800/40">
                     <td className="px-4 py-2.5 font-mono tabular-nums text-slate-500 whitespace-nowrap">
                       {formatDateTimeDMY(log.createdAt, settings.timeFormat)}
                     </td>
                     <td className="px-4 py-2.5 font-medium text-slate-900 dark:text-white whitespace-nowrap">{log.userName}</td>
-                    <td className="px-4 py-2.5 font-mono font-semibold text-brand-700 dark:text-brand-200 whitespace-nowrap">{log.action}</td>
+                    <td className="px-4 py-2.5 font-mono font-semibold text-brand-600 dark:text-brand-200 whitespace-nowrap">{log.action}</td>
                     <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300 whitespace-nowrap">{log.moduleName}</td>
                     <td className="px-4 py-2.5 font-mono text-slate-500 whitespace-nowrap">{log.recordId}</td>
                     <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{log.description}</td>
@@ -147,14 +148,14 @@ export const ActivityLogsPage: React.FC = () => {
         )}
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200 dark:border-slate-800 text-xs">
+          <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200/80 dark:border-slate-800/80 text-xs">
             <span className="font-mono tabular-nums text-slate-500">Page {page} of {totalPages}</span>
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 disabled:opacity-40"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 disabled:opacity-40"
               >
                 Previous
               </button>
@@ -162,7 +163,7 @@ export const ActivityLogsPage: React.FC = () => {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 disabled:opacity-40"
+                className="rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-1.5 disabled:opacity-40"
               >
                 Next
               </button>

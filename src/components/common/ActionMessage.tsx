@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
 export interface ActionMessageState {
   type: 'success' | 'error' | 'warning' | 'info';
@@ -16,24 +16,26 @@ export const ActionMessage: React.FC<ActionMessageProps> = ({ message, onDismiss
 
   const styles =
     message.type === 'success'
-      ? 'border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+      ? 'border-emerald-200/80 dark:border-emerald-500/30 bg-[#e6fffa] dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'
       : message.type === 'error'
-        ? 'border-red-200 dark:border-red-800/80 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200'
+        ? 'border-red-200/80 dark:border-red-500/30 bg-[#fdede8] dark:bg-red-500/10 text-red-900 dark:text-red-200'
         : message.type === 'warning'
-          ? 'border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'
-          : 'border-brand-200 dark:border-brand-800/80 bg-brand-50 dark:bg-brand-950/40 text-brand-900 dark:text-brand-100';
+          ? 'border-amber-200/80 dark:border-amber-500/30 bg-[#fef5e5] dark:bg-amber-500/10 text-amber-900 dark:text-amber-200'
+          : 'border-brand-100 dark:border-brand-500/30 bg-brand-50 dark:bg-brand-500/10 text-brand-900 dark:text-brand-100';
 
   const Icon =
     message.type === 'success'
       ? CheckCircle2
-      : message.type === 'error' || message.type === 'warning'
+      : message.type === 'error'
         ? AlertCircle
-        : Info;
+        : message.type === 'warning'
+          ? AlertTriangle
+          : Info;
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      role={message.type === 'error' ? 'alert' : 'status'}
+      aria-live={message.type === 'error' ? 'assertive' : 'polite'}
       className={`no-print flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm transition-all ${styles}`}
     >
       <div className="flex items-start gap-2.5 min-w-0">

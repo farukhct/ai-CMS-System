@@ -1,0 +1,99 @@
+# CMS-System — Change & Update Log
+
+All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
+
+---
+
+### 1. Dashboard Visual & Responsiveness Update
+- **Date & Time:** `2026-12-20 06:12:42 -08:00` (`14:12:42 UTC`)
+- **Files Changed:** `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Improved dashboard visual design and responsive layout across screen sizes while preserving existing functionality.
+
+---
+
+### 2. Removed "Add Another Record" Multi-Entry Section
+- **Date & Time:** `2026-12-20` (between `06:12 -08:00` and `06:52 -08:00`; exact timestamp superseded by later edits to the same files)
+- **Files Changed:**
+  - `src/pages/CourtDairy/CourtDairyPage.tsx`
+  - `src/pages/VolumnBook/VolumnBookPage.tsx`
+  - `src/pages/JusticeSchedule/JusticeSchedulePage.tsx`
+- **Summary:** Removed the multi-row batch entry UI ("Add Another Record" / "Add Another Entry"), duplicate/remove row controls, multi-entry numbering headers, and batch save logic so each entry modal adds/edits a single record cleanly.
+
+---
+
+### 3. Local `DD-MM-YYYY` Date Format in Entry Forms
+- **Date & Time:** `2026-12-20 06:52:10 -08:00` (`14:52:10 UTC`)
+- **Files Changed:** `src/components/common/DateField.tsx`
+- **Summary:** Replaced the browser-locale `<input type="date">` inside entry forms with a numeric `DD-MM-YYYY` text input featuring progressive dash formatting, ISO/DMY paste support, custom validation, and an overlaid native calendar picker button.
+
+---
+
+### 4. Login Page Full-Bleed Supreme Court Image & Logo Update
+- **Date & Time:** `2026-12-20 07:36:48 -08:00` (`15:36:48 UTC`)
+- **Files Changed:** `src/pages/auth/AuthPage.tsx`
+- **Assets Used:**
+  - `/assets/aistudio/supreme-court_5f006075.jpg` (left-side full-bleed background)
+  - `/assets/aistudio/Logo_087b2dbc.jpg` (application emblem/logo on white badge)
+- **Summary:** Set the Supreme Court photo to cover the entire left panel of the login page with readable light-on-photo gradient scrims and desktop/mobile brand lockups, and updated the logo image.
+
+---
+
+### 5. App Logo & Workspace Background Watermark
+- **Date & Time:** `2026-12-20 08:05:58 -08:00` (`16:05:58 UTC`)
+- **Files Changed:** `src/components/layout/AppShell.tsx`
+- **Assets Used:**
+  - `/assets/aistudio/Logo_087b2dbc.jpg` (sidebar logo)
+  - `/assets/aistudio/hCTwatermark_b80a4d8a.jpg` (workspace background watermark)
+- **Summary:** Updated the sidebar logo to the new emblem on a white badge and added the Supreme Court watermark background across the authenticated app workspace (excluded from the login page and printouts), using proper CSS stacking so modals remain above overlays.
+
+---
+
+### 6. Super Admin-Only Activity Log Deletion
+- **Date & Time:** `2026-12-20 08:10:57 -08:00` (`16:10:57 UTC`)
+- **Files Changed:**
+  - `server.ts`
+  - `src/pages/ActivityLogs/ActivityLogsPage.tsx`
+- **Summary:** Added `DELETE /api/activity-logs/:id` and `DELETE /api/activity-logs` endpoints restricted strictly to `Super Admin` (`403` otherwise), and added per-row delete and "Clear All Logs" confirmation controls visible only to Super Admin users.
+
+---
+
+### 7. Court Registry Layout & Styling Refresh
+- **Date & Time:** `2026-12-20 08:42:31 -08:00` (build & type-check verified)
+- **Files Changed:**
+  - `src/pages/CourtDairy/CourtDairyPage.tsx`
+  - `src/pages/VolumnBook/VolumnBookPage.tsx`
+  - `src/pages/JusticeSchedule/JusticeSchedulePage.tsx`
+- **Summary:** Upgraded layout and styling across all three Court Registry modules with translucent toolbars, expandable inline filter drawers with active filter counts, segmented tabs, sortable column direction arrows, dossier-style view modals (including a 4-stage workflow strip in VolumnBook), skeleton loaders, upgraded pagination bars, and dedicated mobile stacked card list views.
+
+---
+
+### 8. Applied "Analytics & Printable Reports" Table Format to Court Registry
+- **Date & Time:** `2026-12-20 09:03:45 -08:00` – `09:03:55 -08:00` (`17:03:45`–`17:03:55 UTC`)
+- **Files Changed:**
+  - `src/pages/CourtDairy/CourtDairyPage.tsx`
+  - `src/pages/VolumnBook/VolumnBookPage.tsx`
+  - `src/pages/JusticeSchedule/JusticeSchedulePage.tsx`
+- **Summary:** Updated the desktop data tables in CourtDairy, VolumnBook, and JusticeSchedule to match the Reports table format: solid brand-blue header row (`bg-brand-600 text-white` with `border-brand-800` borders), crisp bordered grid cells (`border-collapse`), compact `text-xs` typography, alternating zebra-striped rows, top-aligned cell wrapping, and high-contrast white sort icons.
+
+---
+
+### 9. Fixed Report Print A4 Layout & Styling
+- **Date & Time:** `2026-12-20 09:10:08 -08:00` (`17:10:08 UTC`)
+- **Files Changed:**
+  - `src/pages/Reports/ReportsPage.tsx`
+  - `src/index.css`
+- **Summary:** Replaced raw `window.print()` on the Reports page with a dedicated print handler featuring dark-mode-safe print typography, auto-landscape orientation for wide tables (`> 6` columns), repeating `<thead>` headers across pages, HTML-escaped report rendering, and `@media print` overrides preventing horizontal overflow clipping.
+
+---
+
+### 10. Fixed Preview Frame Print Warning & Added Standalone Printable Tab Fallback
+- **Date & Time:** `2026-12-20 09:13:27 -08:00` (`17:13:27 UTC`)
+- **Files Changed:** `src/pages/Reports/ReportsPage.tsx`
+- **Summary:** Removed the preview-frame warning toast and updated `handlePrint` to call `window.print()` synchronously (preserving the user gesture) while automatically opening a clean, non-sandboxed A4 printable HTML `Blob` tab with its own Print A4 button and auto-print script whenever an embedded preview frame blocks browser printing.
+
+---
+
+### 11. Created Change Log (`Note.md`)
+- **Date & Time:** `2026-12-20 09:21:16 -08:00`
+- **Files Changed:** `Note.md` (new file)
+- **Summary:** Added this chronological change and update log documenting all modifications with sequence numbers, dates, and local times.

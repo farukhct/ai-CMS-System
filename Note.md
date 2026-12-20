@@ -99,3 +99,10 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Date & Time:** `2026-12-20 09:21:16 -08:00`
 - **Files Changed:** `Note.md` (new file)
 - **Summary:** Added this chronological change and update log documenting all modifications with sequence numbers, dates, and local times.
+
+---
+
+### 12. Redesigned Calendar Interface (Falcon v3.26.0 Style)
+- **Date & Time:** `2026-12-20 09:53:23 -08:00` (`17:53:23 UTC`)
+- **Files Changed:** `src/components/common/RegistryCalendar.tsx`
+- **Summary:** Replaced the split month-plus-sidebar calendar with a Falcon-inspired full-width single-card calendar featuring a 3-zone header toolbar (Add button / Today / optional date toggle on left, prev/period title/next in center, entry count and View Switcher dropdown on right), four interactive views (**Month View**, **Week View**, **Day View**, **List View**), top-right clickable day numbers, left-accent tinted event bars, grouped chronological agenda list, selected-day summary footer, double-click to add, and full dark mode + mobile responsiveness. All existing props and parent pages (`CourtDairyPage`, `JusticeSchedulePage`) remained untouched.

@@ -67,7 +67,7 @@ const TABLES: TableConfig[] = [
     label: 'VolumnBook',
     countKey: 'volumeBook',
     icon: BookOpenCheck,
-    csvColumns: 'Case No, Result, Judgement Date, Draft Date, Final Date, Sent Date, Justice Name, Remarks',
+    csvColumns: 'Case No, Result, Judgement Date, Draft Date, Final Date, Dispatch Date, Justice Name, Remarks',
   },
   {
     slug: 'justice-schedule',

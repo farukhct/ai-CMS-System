@@ -25,7 +25,7 @@ A full-stack court-office administration and registry platform built with **Reac
    - Duplicate record detection with explicit confirmation override.
    - Search, sorting, pagination, result & date-range filtering, detail view, and printable A4 records.
 3. **VolumnBook**
-   - Full CRUD tracking `Judgement Date`, `Draft Date`, `Final Date`, and `Sent Date` with progressive entry support (default prefix `VB`).
+   - Full CRUD tracking `Judgement Date`, `Draft Date`, `Final Date`, and `Dispatch Date` with progressive entry support (default prefix `VB`).
    - **Multi-record batch entry** (up to **50 records per save**) via `POST /api/volume-book/bulk`.
    - Status filter tabs (`Draft Pending`, `Final Pending`, `Sent`), justice-wise and result filtering, optional chronological date-sequence validation, sorting, pagination, and A4 printing.
 4. **JusticeSchedule**

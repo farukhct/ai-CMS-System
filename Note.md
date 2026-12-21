@@ -159,3 +159,28 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Date & Time:** `2026-12-21 09:26:12 -08:00` (`17:26:12 UTC`)
 - **Files Changed:** `src/pages/Dashboard/DashboardPage.tsx`
 - **Summary:** Replaced the Dashboard widget heading `"Upcoming Hearings"` with `"Upcoming Schedule"`.
+---
+
+### 19. Replaced "Sent Date" with "Dispatch Date"
+- **Date & Time:** `2026-12-21 09:53:00 -08:00` (`17:53:00 UTC`)
+- **Files Changed:**
+  - `src/pages/VolumnBook/VolumnBookPage.tsx`
+  - `src/pages/Settings/SettingsPage.tsx`
+  - `src/pages/Backup/BackupPage.tsx`
+  - `server.ts`
+  - `README.md`
+- **Summary:** Replaced all user-facing `"Sent Date"` labels, table/export headers, validation messages, CSV column hints, and documentation with `"Dispatch Date"`, while keeping internal `sentDate` data keys unchanged and accepting both `"Dispatch Date"` and `"Sent Date"` on CSV import for backward compatibility with older exports.
+---
+
+### 20. Renamed "Sent" Button to "Dispatch"
+- **Date & Time:** `2026-12-21 09:56:40 -08:00` (`17:56:40 UTC`)
+- **Files Changed:** `src/pages/VolumnBook/VolumnBookPage.tsx`
+- **Summary:** Renamed the VolumnBook filter button label from `"Sent"` to `"Dispatch"` while keeping the underlying filter key (`'sent'`) unchanged.
+---
+
+### 21. Added "Complete" Filter Button in VolumnBook
+- **Date & Time:** `2026-12-21 10:00:40 -08:00` (`18:00:40 UTC`)
+- **Files Changed:**
+  - `server.ts`
+  - `src/pages/VolumnBook/VolumnBookPage.tsx`
+- **Summary:** Added a working **"Complete"** filter button next to **"Dispatch"** in **VolumnBook**, backed by `status=complete` in `filterVolumeBook` to display only records that have all four workflow dates filled (Judgement Date, Draft Date, Final Date, and Dispatch Date).

@@ -151,7 +151,7 @@ export const SettingsPage: React.FC = () => {
             className="mt-0.5 rounded border-slate-300 text-brand-600"
           />
           <span>
-            Enforce chronological VolumnBook dates (Judgement Date ≤ Draft Date ≤ Final Date ≤ Sent Date)
+            Enforce chronological VolumnBook dates (Judgement Date ≤ Draft Date ≤ Final Date ≤ Dispatch Date)
           </span>
         </label>
       </section>

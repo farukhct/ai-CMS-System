@@ -68,7 +68,7 @@ export const VolumnBookPage: React.FC = () => {
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusTab, setStatusTab] = useState<'all' | 'draft_pending' | 'final_pending' | 'sent'>('all');
+  const [statusTab, setStatusTab] = useState<'all' | 'draft_pending' | 'final_pending' | 'sent' | 'complete'>('all');
   const [justiceFilter, setJusticeFilter] = useState('');
   const [resultFilter, setResultFilter] = useState('');
   const [judgementFrom, setJudgementFrom] = useState('');
@@ -273,7 +273,8 @@ export const VolumnBookPage: React.FC = () => {
               { id: 'all', label: 'All Records' },
               { id: 'draft_pending', label: 'Draft Pending' },
               { id: 'final_pending', label: 'Final Pending' },
-              { id: 'sent', label: 'Sent' },
+              { id: 'sent', label: 'Dispatch' },
+              { id: 'complete', label: 'Complete' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -605,7 +606,7 @@ export const VolumnBookPage: React.FC = () => {
                       { key: 'judgementDate', label: 'Judgement Date' },
                       { key: 'draftDate', label: 'Draft Date' },
                       { key: 'finalDate', label: 'Final Date' },
-                      { key: 'sentDate', label: 'Sent Date' },
+                      { key: 'sentDate', label: 'Dispatch Date' },
                       { key: 'justiceName', label: 'Justice Name' },
                     ].map((col) => {
                       const active = sortBy === col.key;
@@ -859,7 +860,7 @@ export const VolumnBookPage: React.FC = () => {
 
               <div className="rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-950/40 p-4 space-y-3">
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Workflow dates: Judgement Date → Draft Date → Final Date → Sent Date
+                  Workflow dates: Judgement Date → Draft Date → Final Date → Dispatch Date
                   {settings.enforceVolumeDateSequence ? ' (sequence enforced by Settings)' : ' (optional sequence enforcement available in Settings)'}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -883,7 +884,7 @@ export const VolumnBookPage: React.FC = () => {
                   />
                   <DateField
                     id={`vb-sent-date-${idx}`}
-                    label="Sent Date"
+                    label="Dispatch Date"
                     value={entry.sentDate}
                     onChange={(v) => updateEntry(idx, { sentDate: v })}
                   />
@@ -959,7 +960,7 @@ export const VolumnBookPage: React.FC = () => {
                 { label: 'Judgement Date', val: viewing.judgementDate },
                 { label: 'Draft Date', val: viewing.draftDate },
                 { label: 'Final Date', val: viewing.finalDate },
-                { label: 'Sent Date', val: viewing.sentDate },
+                { label: 'Dispatch Date', val: viewing.sentDate },
               ].map((stage) => (
                 <div key={stage.label}>
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{stage.label}</p>
@@ -1020,7 +1021,7 @@ export const VolumnBookPage: React.FC = () => {
             { label: 'Judgement Date', value: formatDateDMY(viewing.judgementDate) },
             { label: 'Draft Date', value: formatDateDMY(viewing.draftDate) },
             { label: 'Final Date', value: formatDateDMY(viewing.finalDate) },
-            { label: 'Sent Date', value: formatDateDMY(viewing.sentDate) },
+            { label: 'Dispatch Date', value: formatDateDMY(viewing.sentDate) },
             { label: 'Remarks', value: viewing.remarks },
           ]}
         />
@@ -1045,7 +1046,7 @@ export const VolumnBookPage: React.FC = () => {
                 <th>Judgement Date</th>
                 <th>Draft Date</th>
                 <th>Final Date</th>
-                <th>Sent Date</th>
+                <th>Dispatch Date</th>
                 <th>Justice Name</th>
                 <th>Remarks</th>
               </tr>

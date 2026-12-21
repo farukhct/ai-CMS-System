@@ -1009,7 +1009,7 @@ function filterVolumeBook(records: VolumeBookRecord[], query: Record<string, unk
   const search = String(query.search ?? '').trim();
   const justiceName = String(query.justiceName ?? '').trim();
   const result = String(query.result ?? '').trim();
-  const status = String(query.status ?? '').trim(); // draft_pending | final_pending | sent
+  const status = String(query.status ?? '').trim(); // draft_pending | final_pending | sent | complete
   const judgementFrom = parseAnyDateToIso(String(query.judgementFrom ?? ''));
   const judgementTo = parseAnyDateToIso(String(query.judgementTo ?? ''));
   const draftFrom = parseAnyDateToIso(String(query.draftFrom ?? ''));
@@ -1048,6 +1048,7 @@ function filterVolumeBook(records: VolumeBookRecord[], query: Record<string, unk
     if (status === 'draft_pending' && Boolean(r.draftDate)) return false;
     if (status === 'final_pending' && Boolean(r.finalDate)) return false;
     if (status === 'sent' && !r.sentDate) return false;
+    if (status === 'complete' && (!r.judgementDate || !r.draftDate || !r.finalDate || !r.sentDate)) return false;
     if (judgementFrom && (!r.judgementDate || r.judgementDate < judgementFrom)) return false;
     if (judgementTo && (!r.judgementDate || r.judgementDate > judgementTo)) return false;
     if (draftFrom && (!r.draftDate || r.draftDate < draftFrom)) return false;
@@ -1072,10 +1073,10 @@ function checkVolumeSequence(
     return 'Final Date cannot be earlier than Draft Date.';
   }
   if (data.finalDate && data.sentDate && data.sentDate < data.finalDate) {
-    return 'Sent Date cannot be earlier than Final Date.';
+    return 'Dispatch Date cannot be earlier than Final Date.';
   }
   if (data.judgementDate && data.sentDate && data.sentDate < data.judgementDate) {
-    return 'Sent Date cannot be earlier than Judgement Date.';
+    return 'Dispatch Date cannot be earlier than Judgement Date.';
   }
   return null;
 }
@@ -1391,7 +1392,7 @@ app.post('/api/volume-book/import', requireAuth, requirePermission('volume_book.
           judgementDate: raw['Judgement Date'] || raw['judgementDate'] || raw['judgement_date'] || '',
           draftDate: raw['Draft Date'] || raw['draftDate'] || raw['draft_date'] || '',
           finalDate: raw['Final Date'] || raw['finalDate'] || raw['final_date'] || '',
-          sentDate: raw['Sent Date'] || raw['sentDate'] || raw['sent_date'] || '',
+          sentDate: raw['Dispatch Date'] || raw['Sent Date'] || raw['sentDate'] || raw['sent_date'] || '',
           remarks: raw['Remarks'] || raw['remarks'] || '',
           justiceName: raw['Justice Name'] || raw['justiceName'] || raw['justice_name'] || '',
           allowDuplicate: true,
@@ -2035,7 +2036,7 @@ function buildReportPayload(moduleSlug: string, query: Record<string, unknown>):
       title,
       subtitle,
       generatedAt,
-      headers: ['Serial No', 'Case No', 'Result', 'Judgement Date', 'Draft Date', 'Final Date', 'Sent Date', 'Justice Name', 'Remarks'],
+      headers: ['Serial No', 'Case No', 'Result', 'Judgement Date', 'Draft Date', 'Final Date', 'Dispatch Date', 'Justice Name', 'Remarks'],
       rows: rows.map((r) => [
         r.serialNo,
         r.caseNo,
@@ -2881,7 +2882,7 @@ app.get('/api/backups/tables/:table/export', requireAuth, requirePermission('bac
       );
     } else if (table === 'volume-book') {
       csvText = buildCsv(
-        ['Serial No', 'Case No', 'Result', 'Judgement Date', 'Draft Date', 'Final Date', 'Sent Date', 'Justice Name', 'Remarks'],
+        ['Serial No', 'Case No', 'Result', 'Judgement Date', 'Draft Date', 'Final Date', 'Dispatch Date', 'Justice Name', 'Remarks'],
         state.volumeBook.map((r) => [
           r.serialNo,
           r.caseNo,
@@ -3017,7 +3018,7 @@ app.post('/api/backups/tables/:table/import', requireAuth, requirePermission('ba
             judgementDate: pick('judgementDate', 'Judgement Date', 'judgement_date'),
             draftDate: pick('draftDate', 'Draft Date', 'draft_date'),
             finalDate: pick('finalDate', 'Final Date', 'final_date'),
-            sentDate: pick('sentDate', 'Sent Date', 'sent_date'),
+            sentDate: pick('sentDate', 'Dispatch Date', 'Sent Date', 'sent_date'),
             justiceName: pick('justiceName', 'Justice Name', 'justice_name'),
             remarks: pick('remarks', 'Remarks'),
             allowDuplicate: true,

@@ -123,3 +123,24 @@ export const updateRolePermissionsSchema = z.object({
   description: z.string().trim().min(2).max(300).optional(),
   permissions: z.array(z.string().trim().min(1)).min(1),
 });
+
+export const autoBackupConfigSchema = z.object({
+  enabled: z.boolean(),
+  frequency: z.enum(['hourly', 'daily', 'weekly']),
+  time: timeSchema,
+  dayOfWeek: z.number().int().min(0).max(6),
+  location: z
+    .string()
+    .trim()
+    .max(80, 'Location folder path must be 80 characters or fewer.')
+    .refine((val) => {
+      if (!val) return true;
+      if (val.includes('..') || val.includes('\\') || val.startsWith('/') || val.includes(':')) {
+        return false;
+      }
+      const segments = val.split('/').filter(Boolean);
+      if (segments.length > 3) return false;
+      return segments.every((seg) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/.test(seg));
+    }, 'Location must be a safe folder name (letters, numbers, hyphens, underscores; up to 3 subfolders).'),
+  retentionCount: z.number().int().min(1).max(100),
+});

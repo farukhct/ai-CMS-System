@@ -4,6 +4,7 @@ import path from 'path';
 import type {
   ActivityLogRecord,
   AppSettings,
+  AutoBackupConfig,
   BackupMeta,
   CourtDairyRecord,
   JusticeScheduleRecord,
@@ -45,6 +46,7 @@ export interface DatabaseState {
     serialJusticeSchedule: number;
   };
   settings: AppSettings;
+  autoBackup: AutoBackupConfig;
   roles: RoleRecord[];
   users: StoredUser[];
   courtDairy: CourtDairyRecord[];
@@ -172,6 +174,19 @@ function createInitialState(): DatabaseState {
       serialPrefixJusticeSchedule: 'JS',
       enforceVolumeDateSequence: false,
     },
+    autoBackup: {
+      enabled: false,
+      frequency: 'daily',
+      time: '02:00',
+      dayOfWeek: 0,
+      location: '',
+      retentionCount: 14,
+      lastRunAt: null,
+      lastRunFile: null,
+      lastRunStatus: null,
+      lastRunError: null,
+      nextRunAt: null,
+    },
     roles: createDefaultRoles(),
     users: [],
     courtDairy: [],
@@ -213,6 +228,7 @@ function loadStateSync(): DatabaseState {
         version: parsed.version ?? 1,
         sequences: { ...base.sequences, ...(parsed.sequences ?? {}) },
         settings: { ...base.settings, ...(parsed.settings ?? {}) },
+        autoBackup: { ...base.autoBackup, ...(parsed.autoBackup ?? {}) },
         roles: Array.isArray(parsed.roles) && parsed.roles.length > 0 ? parsed.roles : base.roles,
         users: Array.isArray(parsed.users) ? parsed.users : [],
         courtDairy: Array.isArray(parsed.courtDairy) ? parsed.courtDairy : [],
@@ -368,32 +384,158 @@ export function getStorageInfo() {
   };
 }
 
+const BACKUP_SUBDIR_PREFIX = 'b64_';
+const BACKUP_SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$/;
+
+export function sanitizeBackupLocation(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('\0') || trimmed.includes('..') || trimmed.includes('\\') || trimmed.startsWith('/') || trimmed.includes(':')) {
+    throw Object.assign(new Error('Invalid backup location folder.'), { status: 400 });
+  }
+  const segments = trimmed.split('/').filter(Boolean);
+  if (segments.length > 3) {
+    throw Object.assign(new Error('Backup location may have at most 3 subfolder levels.'), { status: 400 });
+  }
+  for (const seg of segments) {
+    if (!BACKUP_SEGMENT_RE.test(seg)) {
+      throw Object.assign(
+        new Error('Folder names may only contain letters, numbers, hyphens, and underscores.'),
+        { status: 400 },
+      );
+    }
+  }
+  return segments.join('/');
+}
+
+export function formatDisplayBackupLocation(location?: string): string {
+  const safe = sanitizeBackupLocation(location);
+  return safe ? `data/backups/${safe}` : 'data/backups';
+}
+
+export function resolveBackupDir(location = '', ensure = false): { dir: string; location: string; displayPath: string } {
+  ensureDirs();
+  const safeLoc = sanitizeBackupLocation(location);
+  const resolved = safeLoc ? path.resolve(BACKUPS_DIR, ...safeLoc.split('/')) : BACKUPS_DIR;
+  if (resolved !== BACKUPS_DIR && !resolved.startsWith(BACKUPS_DIR + path.sep)) {
+    throw Object.assign(new Error('Backup location is outside the allowed storage folder.'), { status: 400 });
+  }
+  if (ensure) {
+    fs.mkdirSync(resolved, { recursive: true });
+  }
+  return {
+    dir: resolved,
+    location: safeLoc,
+    displayPath: safeLoc ? `data/backups/${safeLoc}` : 'data/backups',
+  };
+}
+
+function encodeBackupId(relPath: string): string {
+  const normalized = relPath.split(path.sep).join('/');
+  if (!normalized.includes('/')) {
+    return normalized;
+  }
+  return `${BACKUP_SUBDIR_PREFIX}${Buffer.from(normalized, 'utf8').toString('base64url')}`;
+}
+
 export function resolveBackupPath(backupId: string): string {
+  ensureDirs();
+  let relPath: string;
+  if (backupId.startsWith(BACKUP_SUBDIR_PREFIX)) {
+    try {
+      relPath = Buffer.from(backupId.slice(BACKUP_SUBDIR_PREFIX.length), 'base64url').toString('utf8');
+    } catch {
+      throw Object.assign(new Error('Invalid backup identifier'), { status: 400 });
+    }
+    if (!relPath || relPath.includes('\0') || relPath.includes('..') || relPath.includes('\\') || relPath.startsWith('/')) {
+      throw Object.assign(new Error('Invalid backup path'), { status: 400 });
+    }
+    const parts = relPath.split('/').filter(Boolean);
+    if (parts.length < 1 || parts.length > 4) {
+      throw Object.assign(new Error('Invalid backup path'), { status: 400 });
+    }
+    const dirParts = parts.slice(0, -1);
+    const filePart = safeFilename(parts[parts.length - 1]);
+    if (!filePart.endsWith('.json') || !dirParts.every((p) => BACKUP_SEGMENT_RE.test(p))) {
+      throw Object.assign(new Error('Invalid backup path'), { status: 400 });
+    }
+    const resolved = path.resolve(BACKUPS_DIR, ...dirParts, filePart);
+    if (!resolved.startsWith(BACKUPS_DIR + path.sep)) {
+      throw Object.assign(new Error('Invalid backup path'), { status: 400 });
+    }
+    if (fs.existsSync(resolved) && fs.lstatSync(resolved).isSymbolicLink()) {
+      throw Object.assign(new Error('Invalid backup file'), { status: 400 });
+    }
+    return resolved;
+  }
+
   const clean = safeFilename(path.basename(backupId));
   if (!clean.endsWith('.json')) {
-    throw new Error('Invalid backup identifier');
+    throw Object.assign(new Error('Invalid backup identifier'), { status: 400 });
   }
   const resolved = path.resolve(BACKUPS_DIR, clean);
   if (!resolved.startsWith(BACKUPS_DIR + path.sep)) {
-    throw new Error('Invalid backup path');
+    throw Object.assign(new Error('Invalid backup path'), { status: 400 });
+  }
+  if (fs.existsSync(resolved) && fs.lstatSync(resolved).isSymbolicLink()) {
+    throw Object.assign(new Error('Invalid backup file'), { status: 400 });
   }
   return resolved;
 }
 
-export function createBackupSnapshot(createdBy: string, label = 'manual'): BackupMeta {
-  ensureDirs();
-  const state = loadStateSync();
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const safeLabel = safeFilename(label.toLowerCase()).slice(0, 24) || 'manual';
-  const filename = `cms-backup-${safeLabel}-${stamp}.json`;
-  const filePath = resolveBackupPath(filename);
+export function computeNextAutoBackupRun(
+  config: Pick<AutoBackupConfig, 'enabled' | 'frequency' | 'time' | 'dayOfWeek'>,
+  from: Date = new Date(),
+): string | null {
+  if (!config.enabled) return null;
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(config.time || '02:00');
+  const hour = match ? Number(match[1]) : 2;
+  const minute = match ? Number(match[2]) : 0;
 
+  if (config.frequency === 'hourly') {
+    const next = new Date(from.getTime());
+    next.setSeconds(0, 0);
+    next.setMinutes(minute);
+    if (next.getTime() <= from.getTime()) {
+      next.setHours(next.getHours() + 1);
+    }
+    return next.toISOString();
+  }
+
+  if (config.frequency === 'daily') {
+    const next = new Date(from.getTime());
+    next.setSeconds(0, 0);
+    next.setHours(hour, minute, 0, 0);
+    if (next.getTime() <= from.getTime()) {
+      next.setDate(next.getDate() + 1);
+    }
+    return next.toISOString();
+  }
+
+  // weekly
+  const targetDay = Math.max(0, Math.min(6, Number(config.dayOfWeek) || 0));
+  const next = new Date(from.getTime());
+  next.setSeconds(0, 0);
+  next.setHours(hour, minute, 0, 0);
+  let diff = (targetDay - next.getDay() + 7) % 7;
+  if (diff === 0 && next.getTime() <= from.getTime()) {
+    diff = 7;
+  }
+  next.setDate(next.getDate() + diff);
+  return next.toISOString();
+}
+
+export function buildBackupEnvelope(createdBy: string, location = '') {
+  const state = loadStateSync();
+  const safeLoc = location ? sanitizeBackupLocation(location) : '';
+  const createdAt = new Date().toISOString();
   const envelope = {
     meta: {
       app: 'CMS-System',
       version: state.version,
-      createdAt: new Date().toISOString(),
+      createdAt,
       createdBy,
+      location: safeLoc,
       counts: {
         courtDairy: state.courtDairy.length,
         volumeBook: state.volumeBook.length,
@@ -404,12 +546,27 @@ export function createBackupSnapshot(createdBy: string, label = 'manual'): Backu
     },
     data: state,
   };
+  return envelope;
+}
 
+export function createBackupSnapshot(createdBy: string, label = 'manual', location = ''): BackupMeta {
+  const { dir, location: safeLoc } = resolveBackupDir(location, true);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const safeLabel = safeFilename(label.toLowerCase()).slice(0, 24) || 'manual';
+  const filename = `cms-backup-${safeLabel}-${stamp}.json`;
+  const filePath = path.resolve(dir, filename);
+  if (!filePath.startsWith(BACKUPS_DIR + path.sep)) {
+    throw Object.assign(new Error('Invalid backup path'), { status: 400 });
+  }
+
+  const envelope = buildBackupEnvelope(createdBy, safeLoc);
   atomicWriteJson(filePath, envelope);
   const stat = fs.statSync(filePath);
+  const relPath = safeLoc ? `${safeLoc}/${filename}` : filename;
   return {
-    id: filename,
+    id: encodeBackupId(relPath),
     filename,
+    location: safeLoc,
     createdAt: envelope.meta.createdAt,
     createdBy,
     sizeBytes: stat.size,
@@ -417,34 +574,120 @@ export function createBackupSnapshot(createdBy: string, label = 'manual'): Backu
   };
 }
 
-export function listBackups(): BackupMeta[] {
-  ensureDirs();
-  const files = fs.readdirSync(BACKUPS_DIR).filter((f) => f.endsWith('.json') && f.startsWith('cms-backup-'));
-  const items: BackupMeta[] = [];
-  for (const filename of files) {
+export function pruneAutoBackups(location: string, retentionCount: number): number {
+  const keep = Math.max(1, Math.min(100, Math.floor(retentionCount)));
+  const { dir } = resolveBackupDir(location, false);
+  if (!fs.existsSync(dir)) return 0;
+
+  const autoFiles = fs
+    .readdirSync(dir)
+    .filter((f) => f.startsWith('cms-backup-auto-') && f.endsWith('.json'))
+    .map((f) => {
+      const full = path.resolve(dir, f);
+      return { full, mtime: fs.statSync(full).mtimeMs };
+    })
+    .filter((item) => item.full.startsWith(BACKUPS_DIR + path.sep) && !fs.lstatSync(item.full).isSymbolicLink())
+    .sort((a, b) => b.mtime - a.mtime);
+
+  let removed = 0;
+  for (const extra of autoFiles.slice(keep)) {
     try {
-      const fullPath = resolveBackupPath(filename);
-      const stat = fs.statSync(fullPath);
-      const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-      const meta = parsed?.meta;
-      items.push({
-        id: filename,
-        filename,
-        createdAt: meta?.createdAt || stat.mtime.toISOString(),
-        createdBy: meta?.createdBy || 'System',
-        sizeBytes: stat.size,
-        counts: meta?.counts || {
-          courtDairy: parsed?.data?.courtDairy?.length ?? 0,
-          volumeBook: parsed?.data?.volumeBook?.length ?? 0,
-          justiceSchedule: parsed?.data?.justiceSchedule?.length ?? 0,
-          users: parsed?.data?.users?.length ?? 0,
-          activityLogs: parsed?.data?.activityLogs?.length ?? 0,
-        },
-      });
+      fs.unlinkSync(extra.full);
+      removed += 1;
     } catch {
-      // Skip unreadable file
+      // ignore individual unlink error
     }
   }
+  return removed;
+}
+
+export function listBackupLocations(): string[] {
+  ensureDirs();
+  const found = new Set<string>(['', 'daily', 'weekly', 'archive']);
+  const walk = (dir: string, rel: string, depth: number) => {
+    if (depth > 3) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      if (!BACKUP_SEGMENT_RE.test(entry.name)) continue;
+      const nextRel = rel ? `${rel}/${entry.name}` : entry.name;
+      found.add(nextRel);
+      walk(path.join(dir, entry.name), nextRel, depth + 1);
+    }
+  };
+  walk(BACKUPS_DIR, '', 1);
+  const current = cachedState?.autoBackup?.location;
+  if (current) {
+    try {
+      found.add(sanitizeBackupLocation(current));
+    } catch {
+      // ignore invalid
+    }
+  }
+  return Array.from(found).sort((a, b) => a.localeCompare(b));
+}
+
+export function listBackups(): BackupMeta[] {
+  ensureDirs();
+  const items: BackupMeta[] = [];
+
+  const scan = (dir: string, relDir: string, depth: number) => {
+    if (depth > 3) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const fullPath = path.resolve(dir, entry.name);
+      if (!fullPath.startsWith(BACKUPS_DIR + path.sep)) continue;
+
+      if (entry.isDirectory()) {
+        if (BACKUP_SEGMENT_RE.test(entry.name)) {
+          const nextRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+          scan(fullPath, nextRel, depth + 1);
+        }
+        continue;
+      }
+
+      if (!entry.isFile() || !entry.name.endsWith('.json') || !entry.name.startsWith('cms-backup-')) {
+        continue;
+      }
+
+      try {
+        const stat = fs.statSync(fullPath);
+        const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+        const meta = parsed?.meta;
+        const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
+        items.push({
+          id: encodeBackupId(relPath),
+          filename: entry.name,
+          location: relDir,
+          createdAt: meta?.createdAt || stat.mtime.toISOString(),
+          createdBy: meta?.createdBy || 'System',
+          sizeBytes: stat.size,
+          counts: meta?.counts || {
+            courtDairy: parsed?.data?.courtDairy?.length ?? 0,
+            volumeBook: parsed?.data?.volumeBook?.length ?? 0,
+            justiceSchedule: parsed?.data?.justiceSchedule?.length ?? 0,
+            users: parsed?.data?.users?.length ?? 0,
+            activityLogs: parsed?.data?.activityLogs?.length ?? 0,
+          },
+        });
+      } catch {
+        // Skip unreadable file
+      }
+    }
+  };
+
+  scan(BACKUPS_DIR, '', 0);
   return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -539,6 +782,7 @@ export function validateBackupPayload(payload: unknown): DatabaseState {
       serialJusticeSchedule: safeSeq(rawSeq.serialJusticeSchedule, base.sequences.serialJusticeSchedule, candidate.justiceSchedule.length),
     },
     settings: { ...base.settings, ...(candidate.settings ?? {}) },
+    autoBackup: { ...base.autoBackup, ...(candidate.autoBackup ?? {}) },
     roles: candidate.roles as RoleRecord[],
     users: candidate.users as StoredUser[],
     courtDairy: candidate.courtDairy as CourtDairyRecord[],
@@ -555,6 +799,10 @@ export async function restoreFromState(newState: DatabaseState, actorName: strin
     state.version = newState.version;
     state.sequences = { ...newState.sequences };
     state.settings = { ...newState.settings };
+    // Preserve active auto-backup schedule config if restoring an older snapshot without it
+    if (newState.autoBackup) {
+      state.autoBackup = { ...newState.autoBackup };
+    }
     state.roles = [...newState.roles];
     state.users = [...newState.users];
     state.courtDairy = [...newState.courtDairy];

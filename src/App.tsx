@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { ToastProvider } from './context/ToastContext';
+import { ToastProvider, useToast } from './context/ToastContext';
 import { AuthPage } from './pages/auth/AuthPage';
 import { AppShell } from './components/layout/AppShell';
 import { DashboardPage } from './pages/Dashboard/DashboardPage';
@@ -14,12 +14,81 @@ import { ActivityLogsPage } from './pages/ActivityLogs/ActivityLogsPage';
 import { SettingsPage } from './pages/Settings/SettingsPage';
 import { BackupPage } from './pages/Backup/BackupPage';
 import { GlobalSearchPage } from './pages/Search/GlobalSearchPage';
+import {
+  computeNextLocalRun,
+  getDirectoryPermissionState,
+  loadLocalBackupConfig,
+  runLocalBackupNow,
+  saveLocalBackupConfig,
+} from './utils/localAutoBackup';
 import type { AppPage } from './shared/types';
 
 const WorkspaceRouter: React.FC = () => {
   const { user, loading, hasPermission } = useAuth();
+  const { showToast } = useToast();
   const [activePage, setActivePage] = useState<AppPage>('dashboard');
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const notifiedReconnectRef = useRef(false);
+
+  const canManageBackup = Boolean(user && hasPermission('backup.manage'));
+
+  useEffect(() => {
+    if (!canManageBackup) {
+      notifiedReconnectRef.current = false;
+      return;
+    }
+
+    const checkLocalBackup = async () => {
+      const cfg = loadLocalBackupConfig();
+      if (!cfg.enabled) return;
+
+      if (!cfg.nextRunAt) {
+        saveLocalBackupConfig({ ...cfg, nextRunAt: computeNextLocalRun(cfg) });
+        return;
+      }
+
+      if (Date.now() < new Date(cfg.nextRunAt).getTime()) return;
+
+      if (cfg.mode === 'folder') {
+        const perm = await getDirectoryPermissionState();
+        if (perm !== 'granted') {
+          if (!notifiedReconnectRef.current) {
+            notifiedReconnectRef.current = true;
+            showToast(
+              perm === 'missing'
+                ? 'Local auto backup is due. Open Database Backup to choose a local folder.'
+                : 'Local auto backup is due. Open Database Backup and click Reconnect Folder.',
+              'warning',
+            );
+          }
+          return;
+        }
+      }
+
+      try {
+        const result = await runLocalBackupNow('auto');
+        notifiedReconnectRef.current = false;
+        showToast(
+          result.mode === 'folder' && result.folderName
+            ? `Auto backup saved to local folder "${result.folderName}" (${result.filename}).`
+            : `Auto backup downloaded to your computer (${result.filename}).`,
+          'success',
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Local drive auto backup failed.',
+          'error',
+        );
+      }
+    };
+
+    const timer = window.setInterval(checkLocalBackup, 30_000);
+    const startupTimer = window.setTimeout(checkLocalBackup, 4_000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(startupTimer);
+    };
+  }, [canManageBackup, showToast]);
 
   if (loading) {
     return (

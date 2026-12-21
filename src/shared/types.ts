@@ -122,9 +122,26 @@ export interface AppSettings {
   enforceVolumeDateSequence: boolean;
 }
 
+export type AutoBackupFrequency = 'hourly' | 'daily' | 'weekly';
+
+export interface AutoBackupConfig {
+  enabled: boolean;
+  frequency: AutoBackupFrequency;
+  time: string; // HH:MM 24-hour
+  dayOfWeek: number; // 0 (Sun) - 6 (Sat)
+  location: string; // '' = default (data/backups) or safe relative subfolder
+  retentionCount: number; // 1..100 auto backups retained
+  lastRunAt: string | null;
+  lastRunFile: string | null;
+  lastRunStatus: 'success' | 'error' | null;
+  lastRunError: string | null;
+  nextRunAt: string | null;
+}
+
 export interface BackupMeta {
   id: string;
   filename: string;
+  location?: string; // '' = default root, or relative subfolder inside data/backups
   createdAt: string;
   createdBy: string;
   sizeBytes: number;

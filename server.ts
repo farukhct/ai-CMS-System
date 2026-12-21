@@ -10,16 +10,23 @@ import { ZodError } from 'zod';
 import {
   addActivityLog,
   ALL_PERMISSIONS,
+  buildBackupEnvelope,
+  computeNextAutoBackupRun,
   createBackupSnapshot,
   deleteBackupFile,
+  formatDisplayBackupLocation,
   formatSerial,
   getStateSnapshot,
   getStorageInfo,
   getUserNameMap,
+  listBackupLocations,
   listBackups,
+  pruneAutoBackups,
+  resolveBackupDir,
   resolveBackupPath,
   restoreFromState,
   runTransaction,
+  sanitizeBackupLocation,
   toPublicUser,
   validateBackupPayload,
 } from './server/store.ts';
@@ -41,6 +48,7 @@ import {
   type ReportPayload,
 } from './server/reports.ts';
 import {
+  autoBackupConfigSchema,
   changePasswordSchema,
   courtDairySchema,
   createUserSchema,
@@ -2483,11 +2491,109 @@ app.put('/api/settings', requireAuth, requirePermission('settings.manage'), asyn
 });
 
 // ---------- Database Backup & Restore ----------
+let autoBackupInFlight = false;
+
+async function executeScheduledAutoBackup(actorName: string, ipAddress: string, actorId: number | null) {
+  if (autoBackupInFlight) {
+    throw Object.assign(new Error('An auto backup is already running.'), { status: 409 });
+  }
+  autoBackupInFlight = true;
+  try {
+    const state = getStateSnapshot();
+    const cfg = state.autoBackup;
+    const safeLoc = sanitizeBackupLocation(cfg.location);
+    const meta = createBackupSnapshot(actorName, 'auto', safeLoc);
+    const pruned = pruneAutoBackups(safeLoc, cfg.retentionCount);
+    const now = new Date();
+    const nextRunAt = computeNextAutoBackupRun(cfg, now);
+
+    const updated = await runTransaction((txState) => {
+      txState.autoBackup.lastRunAt = meta.createdAt;
+      txState.autoBackup.lastRunFile = meta.filename;
+      txState.autoBackup.lastRunStatus = 'success';
+      txState.autoBackup.lastRunError = null;
+      txState.autoBackup.nextRunAt = nextRunAt;
+      addActivityLog(txState, {
+        userId: actorId,
+        userName: actorName,
+        action: 'AUTO_BACKUP',
+        moduleName: 'Database Backup',
+        recordId: meta.id,
+        description: `Auto backup saved to ${formatDisplayBackupLocation(safeLoc)} (${meta.filename})${pruned > 0 ? `, pruned ${pruned} old auto backup(s)` : ''}.`,
+        ipAddress,
+      });
+      return { ...txState.autoBackup };
+    });
+
+    return { meta, pruned, autoBackup: updated };
+  } catch (err) {
+    const safeMsg = err instanceof Error ? err.message : 'Auto backup failed.';
+    const now = new Date();
+    try {
+      await runTransaction((txState) => {
+        txState.autoBackup.lastRunAt = now.toISOString();
+        txState.autoBackup.lastRunStatus = 'error';
+        txState.autoBackup.lastRunError = safeMsg.slice(0, 240);
+        txState.autoBackup.nextRunAt = computeNextAutoBackupRun(txState.autoBackup, now);
+        addActivityLog(txState, {
+          userId: actorId,
+          userName: actorName,
+          action: 'AUTO_BACKUP_ERROR',
+          moduleName: 'Database Backup',
+          recordId: 'auto-backup',
+          description: `Auto backup failed: ${safeMsg.slice(0, 240)}`,
+          ipAddress,
+        });
+      });
+    } catch {
+      // ignore secondary log failure
+    }
+    throw err;
+  } finally {
+    autoBackupInFlight = false;
+  }
+}
+
+function startAutoBackupScheduler() {
+  const tick = async () => {
+    if (autoBackupInFlight) return;
+    try {
+      const state = getStateSnapshot();
+      const cfg = state.autoBackup;
+      if (!cfg.enabled) return;
+      const now = new Date();
+      if (!cfg.nextRunAt) {
+        const nextRunAt = computeNextAutoBackupRun(cfg, now);
+        await runTransaction((txState) => {
+          txState.autoBackup.nextRunAt = nextRunAt;
+        });
+        return;
+      }
+      const dueAt = Date.parse(cfg.nextRunAt);
+      if (Number.isFinite(dueAt) && now.getTime() >= dueAt) {
+        await executeScheduledAutoBackup('Auto Backup', 'server', null);
+      }
+    } catch (err) {
+      console.error('Scheduled auto backup failed:', err instanceof Error ? err.message : err);
+    }
+  };
+
+  const timer = setInterval(() => {
+    void tick();
+  }, 30000);
+  if (typeof timer.unref === 'function') timer.unref();
+}
+
 app.get('/api/backups', requireAuth, requirePermission('backup.manage'), (_req, res) => {
   const state = getStateSnapshot();
   res.json({
     backups: listBackups(),
     storage: getStorageInfo(),
+    autoBackup: {
+      ...state.autoBackup,
+      displayLocation: formatDisplayBackupLocation(state.autoBackup.location),
+    },
+    locations: listBackupLocations(),
     counts: {
       courtDairy: state.courtDairy.length,
       volumeBook: state.volumeBook.length,
@@ -2498,11 +2604,96 @@ app.get('/api/backups', requireAuth, requirePermission('backup.manage'), (_req, 
   });
 });
 
+app.get('/api/backups/auto-config', requireAuth, requirePermission('backup.manage'), (_req, res) => {
+  const state = getStateSnapshot();
+  res.json({
+    autoBackup: {
+      ...state.autoBackup,
+      displayLocation: formatDisplayBackupLocation(state.autoBackup.location),
+    },
+    locations: listBackupLocations(),
+  });
+});
+
+app.put('/api/backups/auto-config', requireAuth, requirePermission('backup.manage'), async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = autoBackupConfigSchema.parse(req.body);
+    const { location: safeLoc, displayPath } = resolveBackupDir(parsed.location, true);
+    const nextRunAt = computeNextAutoBackupRun(
+      {
+        enabled: parsed.enabled,
+        frequency: parsed.frequency,
+        time: parsed.time,
+        dayOfWeek: parsed.dayOfWeek,
+      },
+      new Date(),
+    );
+    const ip = getClientIp(req);
+
+    const saved = await runTransaction((state) => {
+      state.autoBackup = {
+        ...state.autoBackup,
+        enabled: parsed.enabled,
+        frequency: parsed.frequency,
+        time: parsed.time,
+        dayOfWeek: parsed.dayOfWeek,
+        location: safeLoc,
+        retentionCount: parsed.retentionCount,
+        nextRunAt,
+      };
+      addActivityLog(state, {
+        userId: req.authUser!.id,
+        userName: req.authUser!.fullName,
+        action: 'SETTINGS',
+        moduleName: 'Database Backup',
+        recordId: 'auto-backup',
+        description: parsed.enabled
+          ? `Updated Auto Backup: ${parsed.frequency} at ${parsed.time} → ${displayPath} (keep last ${parsed.retentionCount}).`
+          : `Disabled Auto Backup schedule (saved location: ${displayPath}).`,
+        ipAddress: ip,
+      });
+      return { ...state.autoBackup };
+    });
+
+    res.json({
+      autoBackup: {
+        ...saved,
+        displayLocation: displayPath,
+      },
+      locations: listBackupLocations(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/backups/auto-run', requireAuth, requirePermission('backup.manage'), async (req: AuthedRequest, res, next) => {
+  try {
+    const result = await executeScheduledAutoBackup(
+      req.authUser!.fullName,
+      getClientIp(req),
+      req.authUser!.id,
+    );
+    res.status(201).json({
+      meta: result.meta,
+      pruned: result.pruned,
+      autoBackup: {
+        ...result.autoBackup,
+        displayLocation: formatDisplayBackupLocation(result.autoBackup.location),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 app.post('/api/backups', requireAuth, requirePermission('backup.manage'), async (req: AuthedRequest, res, next) => {
   try {
     const label = String(req.body?.label ?? 'manual');
+    const rawLocation = typeof req.body?.location === 'string' ? req.body.location : getStateSnapshot().autoBackup.location;
+    const safeLoc = sanitizeBackupLocation(rawLocation);
     const ip = getClientIp(req);
-    const meta = createBackupSnapshot(req.authUser!.fullName, label);
+    const meta = createBackupSnapshot(req.authUser!.fullName, label, safeLoc);
     await runTransaction((state) => {
       addActivityLog(state, {
         userId: req.authUser!.id,
@@ -2510,11 +2701,45 @@ app.post('/api/backups', requireAuth, requirePermission('backup.manage'), async 
         action: 'BACKUP',
         moduleName: 'Database Backup',
         recordId: meta.id,
-        description: `Created database backup snapshot ${meta.filename}.`,
+        description: `Created database backup snapshot ${meta.filename} in ${formatDisplayBackupLocation(safeLoc)}.`,
         ipAddress: ip,
       });
     });
     res.status(201).json(meta);
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.get('/api/backups/export-live', requireAuth, requirePermission('backup.manage'), async (req: AuthedRequest, res, next) => {
+  try {
+    const trigger = req.query.trigger === 'auto' ? 'auto' : 'manual';
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+    const filename = `cms-local-backup-${stamp}.json`;
+    const envelope = buildBackupEnvelope(req.authUser!.fullName, '');
+    const payload = JSON.stringify(envelope, null, 2);
+
+    await runTransaction((state) => {
+      addActivityLog(state, {
+        userId: req.authUser!.id,
+        userName: req.authUser!.fullName,
+        action: trigger === 'auto' ? 'AUTO_BACKUP' : 'BACKUP',
+        moduleName: 'Database Backup',
+        recordId: filename,
+        description:
+          trigger === 'auto'
+            ? `Saved automatic backup ${filename} to user's local drive.`
+            : `Saved database backup ${filename} to user's local drive.`,
+        ipAddress: getClientIp(req),
+      });
+    });
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(payload);
   } catch (err) {
     next(err);
   }
@@ -3045,6 +3270,7 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`CMS-System listening on http://0.0.0.0:${port}`);
+    startAutoBackupScheduler();
   });
 }
 

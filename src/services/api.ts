@@ -102,3 +102,35 @@ export async function apiDownload(url: string, fallbackFilename: string): Promis
   a.remove();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
 }
+
+export async function apiFetchBlob(
+  url: string,
+  fallbackFilename: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const headers = new Headers();
+  if (sessionToken) {
+    headers.set('Authorization', `Bearer ${sessionToken}`);
+  }
+  const res = await fetch(url, { headers });
+  if (res.status === 401 && sessionToken) {
+    setSessionToken(null);
+    onUnauthorizedHandler?.();
+  }
+  if (!res.ok) {
+    let msg = `Download failed (${res.status})`;
+    try {
+      const data = await res.json();
+      msg = data.error || msg;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(msg, res.status);
+  }
+
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
+  const blob = await res.blob();
+  return { blob, filename };
+}
+

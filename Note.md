@@ -106,3 +106,30 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Date & Time:** `2026-12-20 09:53:23 -08:00` (`17:53:23 UTC`)
 - **Files Changed:** `src/components/common/RegistryCalendar.tsx`
 - **Summary:** Replaced the split month-plus-sidebar calendar with a Falcon-inspired full-width single-card calendar featuring a 3-zone header toolbar (Add button / Today / optional date toggle on left, prev/period title/next in center, entry count and View Switcher dropdown on right), four interactive views (**Month View**, **Week View**, **Day View**, **List View**), top-right clickable day numbers, left-accent tinted event bars, grouped chronological agenda list, selected-day summary footer, double-click to add, and full dark mode + mobile responsiveness. All existing props and parent pages (`CourtDairyPage`, `JusticeSchedulePage`) remained untouched.
+
+---
+
+### 13. Database Backup: Auto Backup, Selected Location & Time
+- **Date & Time:** `2026-12-21 07:53:06 -08:00` (`15:53:06 UTC`)
+- **Files Changed:**
+  - `src/shared/types.ts`
+  - `server/validators.ts`
+  - `server/store.ts`
+  - `server.ts`
+  - `src/pages/Backup/BackupPage.tsx`
+- **Summary:** Added scheduled **Auto Backup** (enable/disable toggle, hourly/daily/weekly frequency, time-of-day selector with 12h/24h preview, day-of-week selector for weekly schedules, retention limit rotating oldest automatic snapshots without deleting manual or safety snapshots, manual **Run Now** trigger, next/last run status, and activity logging) and **Selected Location** support allowing presets or safe custom subfolders inside `data/backups` (up to 3 levels deep, with path traversal and symlink protection). Added a **Location** column to the snapshot history table and protected all new backup configuration and run endpoints with authentication, `backup.manage` permission checks, and server-side validation.
+
+---
+
+### 14. Auto Backup to User's Local Drive
+- **Date & Time:** `2026-12-21 08:06:30 -08:00` (`16:06:30 UTC`)
+- **Files Changed:**
+  - `server/store.ts`
+  - `server.ts`
+  - `src/services/api.ts`
+  - `src/utils/localAutoBackup.ts` (new file)
+  - `src/App.tsx`
+  - `src/pages/Backup/BackupPage.tsx`
+- **Summary:** Added **Auto Backup to Local Drive** so authorized users can save scheduled database backups directly to a chosen folder on their computer (via the browser File System Access API with IndexedDB folder persistence, **Reconnect** button, automatic rotation of oldest `cms-local-backup-*.json` files, and clear embedded-frame new-tab link) or fall back to **Browser Downloads Folder** auto-download mode for unsupported browsers and preview frames. Added `GET /api/backups/export-live` (reusing the exact backup snapshot format without cluttering server storage), mounted a lightweight 30-second background runner for signed-in users with `backup.manage` permission, and added the **Auto Backup to Local Drive** configuration panel on the Backup page.
+
+

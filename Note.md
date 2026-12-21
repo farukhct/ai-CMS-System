@@ -133,3 +133,29 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Summary:** Added **Auto Backup to Local Drive** so authorized users can save scheduled database backups directly to a chosen folder on their computer (via the browser File System Access API with IndexedDB folder persistence, **Reconnect** button, automatic rotation of oldest `cms-local-backup-*.json` files, and clear embedded-frame new-tab link) or fall back to **Browser Downloads Folder** auto-download mode for unsupported browsers and preview frames. Added `GET /api/backups/export-live` (reusing the exact backup snapshot format without cluttering server storage), mounted a lightweight 30-second background runner for signed-in users with `backup.manage` permission, and added the **Auto Backup to Local Drive** configuration panel on the Backup page.
 
 
+---
+
+### 15. CoreUI-Style Interactive Date Picker (`DateField`)
+- **Date & Time:** `2026-12-21 08:55:15 -08:00` (`16:55:15 UTC`)
+- **Files Changed:** `src/components/common/DateField.tsx`
+- **Summary:** Upgraded `DateField` from the hidden native date input to a CoreUI `CDatePicker`-style interactive calendar popover built with React and Tailwind CSS (avoiding the commercial `@coreui/react-pro` dependency and CSS conflicts). Features a left calendar toggle button, clear (`×`) button, **days / months / years** drill-down views with `<<` `<` `>` `>>` navigation, locale-aware labels (`locale` prop defaulting to `en-US`), **Today** and **Clear** footer actions, smart viewport-aware portal rendering so popovers are never clipped inside modals, `Escape` handling, and preserved `DD-MM-YYYY` numeric input and paste support (including `YYYY/M/D` formats).
+---
+
+### 16. Upgraded Modal Size, Visual Styling & Animations
+- **Date & Time:** `2026-12-21 09:09:30 -08:00` (`17:09:30 UTC`)
+- **Files Changed:**
+  - `src/index.css`
+  - `src/components/common/Modal.tsx`
+- **Summary:** Upgraded the shared `Modal` component across the app to be larger and more spacious (automatically scaling each size preset one comfortable step wider with `max-h-[92vh]` and roomier header/body/footer padding), polished visually (top brand-to-cyan gradient accent bar, frosted backdrop blur, elevated shadow, refined dark-mode depth, larger display title, and hover-rotating close button), and added smooth enter/exit animations (backdrop fade, spring-eased panel scale/rise, and subtle body fade-in while respecting `prefers-reduced-motion`).
+---
+
+### 17. Dashboard Redesign (Falcon v3.26.0 Widgets Style)
+- **Date & Time:** `2026-12-21 09:16:25 -08:00` (`17:16:25 UTC`)
+- **Files Changed:** `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Redesigned the Dashboard page to match the Falcon v3.26.0 Widgets aesthetic while keeping all live API data, permissions, and interactive controls intact. Features a crisp greeting header card, 4 signature KPI stat widgets with subtle corner graphics and direct module links, a 4-column mini-chart & progress widget row (Monthly Volume mini bar chart, Recent Entries area sparkline, Registry Mix mini donut, and VolumnBook Workflow dual progress), Falcon-style `#f9fafd` / dark-navy card headers and footers across the Registry Activity Trend chart, Case Result Distribution bars, mini calendar date-tile **Upcoming Hearings** / **Recent Activity** feed, and tabbed **Recent Registry Records** table + mobile card list.
+---
+
+### 18. Dashboard Label Update ("Upcoming Schedule")
+- **Date & Time:** `2026-12-21 09:26:12 -08:00` (`17:26:12 UTC`)
+- **Files Changed:** `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Replaced the Dashboard widget heading `"Upcoming Hearings"` with `"Upcoming Schedule"`.

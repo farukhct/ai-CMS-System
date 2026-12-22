@@ -505,12 +505,53 @@ app.post('/api/auth/forgot-password', authLimiter, async (req, res, next) => {
 app.get('/api/dashboard/summary', requireAuth, requirePermission('dashboard.view'), (_req, res) => {
   const state = getStateSnapshot();
   const today = getTodayIso();
+  const tomorrow = addDaysIso(today, 1);
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const disposedKeywords = [
+    'disposed',
+    'decided',
+    'allowed',
+    'dismissed',
+    'rejected',
+    'settled',
+    'withdrawn',
+    'closed',
+    'decreed',
+    'convicted',
+    'acquitted',
+    'judgement',
+    'judgment',
+  ];
+  const isDisposedResult = (result: string | undefined | null) => {
+    const lower = String(result || '').trim().toLowerCase();
+    return Boolean(lower) && disposedKeywords.some((kw) => lower.includes(kw));
+  };
 
   const todaySchedules = state.justiceSchedule.filter((s) => s.scheduleDate === today).length;
   const upcomingSchedules = state.justiceSchedule.filter((s) => s.scheduleDate > today).length;
   const pendingDraftCount = state.volumeBook.filter((v) => !v.draftDate).length;
   const pendingFinalCount = state.volumeBook.filter((v) => !v.finalDate).length;
+
+  // CourtDairy section stats
+  const cdTodaysHearing = state.courtDairy.filter((r) => r.dairyDate === today).length;
+  const cdTomorrowsHearing = state.courtDairy.filter((r) => r.dairyDate === tomorrow).length;
+  const cdUpcomingHearing = state.courtDairy.filter((r) => Boolean(r.dairyDate) && r.dairyDate > tomorrow).length;
+  const cdOverdueHearing = state.courtDairy.filter(
+    (r) => Boolean(r.dairyDate) && r.dairyDate < today && !isDisposedResult(r.result),
+  ).length;
+  const cdDisposedDecided = state.courtDairy.filter((r) => isDisposedResult(r.result)).length;
+  const cdPendingMatters = state.courtDairy.length - cdDisposedDecided;
+
+  // VolumnBook section stats
+  const vbTotalRecords = state.volumeBook.length;
+  const vbTotalJudgement = state.volumeBook.filter((v) => Boolean(v.judgementDate)).length;
+  const vbTotalDraft = state.volumeBook.filter((v) => Boolean(v.draftDate)).length;
+  const vbTotalFinal = state.volumeBook.filter((v) => Boolean(v.finalDate)).length;
+  const vbTotalDispatched = state.volumeBook.filter((v) => Boolean(v.sentDate)).length;
+  const vbCompletedCase = state.volumeBook.filter(
+    (v) => Boolean(v.judgementDate && v.draftDate && v.finalDate && v.sentDate),
+  ).length;
 
   const recentlyAddedCount =
     state.courtDairy.filter((r) => r.createdAt >= sevenDaysAgo).length +
@@ -578,6 +619,32 @@ app.get('/api/dashboard/summary', requireAuth, requirePermission('dashboard.view
     monthlySeries,
     yearlySeries,
     resultDistribution,
+    courtDairyStats: {
+      totalCases: state.courtDairy.length,
+      todaysHearing: cdTodaysHearing,
+      tomorrowsHearing: cdTomorrowsHearing,
+      upcomingHearing: cdUpcomingHearing,
+      overdueHearing: cdOverdueHearing,
+      pendingMatters: cdPendingMatters,
+      disposedDecided: cdDisposedDecided,
+    },
+    justiceScheduleStats: {
+      totalSchedules: state.justiceSchedule.length,
+      todaysSchedule: todaySchedules,
+      upcomingSchedule: upcomingSchedules,
+    },
+    volumeBookStats: {
+      totalRecords: vbTotalRecords,
+      totalJudgement: vbTotalJudgement,
+      totalDraft: vbTotalDraft,
+      totalFinal: vbTotalFinal,
+      totalDispatched: vbTotalDispatched,
+      judgementGiven: vbTotalJudgement,
+      awaitingDraft: pendingDraftCount,
+      awaitingFinal: pendingFinalCount,
+      awaitingDispatch: Math.max(0, vbTotalRecords - vbTotalDispatched),
+      completedCase: vbCompletedCase,
+    },
   };
 
   res.json(summary);

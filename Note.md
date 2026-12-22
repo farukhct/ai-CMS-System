@@ -184,3 +184,41 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
   - `server.ts`
   - `src/pages/VolumnBook/VolumnBookPage.tsx`
 - **Summary:** Added a working **"Complete"** filter button next to **"Dispatch"** in **VolumnBook**, backed by `status=complete` in `filterVolumeBook` to display only records that have all four workflow dates filled (Judgement Date, Draft Date, Final Date, and Dispatch Date).
+---
+
+### 22. Dashboard Sections: CourtDairy, Justice Schedule & VolumunBook
+- **Date & Time:** `2026-12-22 07:05:30 -08:00` (`15:05:30 UTC`)
+- **Files Changed:**
+  - `src/shared/types.ts`
+  - `server.ts`
+  - `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Extended `GET /api/dashboard/summary` with real-time counts for all three Dashboard sections (`courtDairyStats`, `justiceScheduleStats`, `volumeBookStats`) and added dedicated, responsive Falcon-style sections on the Dashboard: **CourtDairy** (Total Cases, Today's hearing, Tomorrow's hearing, Upcoming hearing, Overdue hearing, Pending Matters, Disposed/ Decided), **Justice Schedule** (Total Schedules, Today's Schedule, Upcoming Schedule), and **VolumunBook** (Total Records, Total Judgement, Total Draft, Total Final, Total Dispatched, plus Workflow Pending Status row: Judgement Given, Awaiting Draft, Awaiting Final, Awaiting Dispatch, Completed Case). Every section header and metric card links directly to its corresponding module page to view the data.
+---
+
+### 23. Colorful & Animated Dashboard Upgrade
+- **Date & Time:** `2026-12-22 07:42:05 -08:00` (`15:42:05 UTC`)
+- **Files Changed:**
+  - `src/index.css`
+  - `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Upgraded the Dashboard with vibrant color gradients and smooth, reduced-motion-safe animations while preserving all live counts, labels, permissions, light/dark contrast, and navigation links. Added an animated gradient greeting banner with floating ambient orbs, colorful top gradient accent ribbons across every section and widget card, individually gradient-tinted metric tiles for **CourtDairy**, **Justice Schedule**, and **VolumunBook**, staggered fade-up entrances, floating corner arcs, animated count-up numbers (`AnimatedNumber`), growing gradient progress bars, interactive hover lifts/transitions, and enabled Recharts animations with richer gradient fills.
+---
+
+### 24. Featured Colorful & Animated Module Cards on Dashboard
+- **Date & Time:** `2026-12-22 07:49:35 -08:00` (`15:49:35 UTC`)
+- **Files Changed:**
+  - `src/index.css`
+  - `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Added three prominent, colorful, animated summary cards—**CourtDairy**, **Justice Schedule**, and **VolumunBook**—in a responsive grid directly below the Dashboard greeting banner. Each card features an animated gradient background, floating translucent orbs, a diagonal hover sheen sweep (`.dash-card-sheen`), a rotating icon tile, animated count-up live totals and key responsive metrics, an animated progress bar, hover lift/glow, and a clear link to navigate directly to its related module data while keeping all existing detailed Dashboard sections intact.
+---
+
+### 25. Complete Court Diary, Justice Schedule & Volume Book Cards
+- **Date & Time:** `2026-12-22 07:58:20 -08:00` (`15:58:20 UTC`)
+- **Files Changed:** `src/pages/Dashboard/DashboardPage.tsx`
+- **Summary:** Consolidated the Dashboard overview into three complete, colorful, animated cards—**Court Diary**, **Justice Schedule**, and **Volume Book**—removing the duplicate full-width breakdown sections and unused helper/arrays. Included every requested live responsive metric and exact label directly inside the cards: **Court Diary** (Total Cases, Today's hearing, Tomorrow's hearing, Upcoming hearing, Overdue hearing, Pending Matters, Disposed/Decided), **Justice Schedule** (Total Schedules, Today's Schedule, Upcoming Schedule), and **Volume Book** (Total Records, Total Judgement, Total Draft, Total Final, Total Dispatched, plus Workflow Pending Status: Judgment Given, Awaiting Draft, Awaiting Final, Awaiting Dispatch, Completed Case). Each card features animated gradients, floating orbs, hover sheen sweep, count-up values, progress bars, and a direct link to open its related module data.
+
+
+## 26. Falcon v3.26.0 Support Desk Dashboard UI/UX Update
+- **Date:** 2026-12-22
+- **Time (UTC-08:00):** 08:33:00
+- **Affected Files:** `src/pages/Dashboard/DashboardPage.tsx`, `Note.md`
+- **Summary:** Updated the Dashboard UI/UX to follow the Falcon v3.26.0 Support Desk layout with crisp card-header/body/footer anatomy, subtle borders and shadows, a refined greeting and 3-column quick-KPI strip (`Total Records`, `Today's Desk`, `Last 7 Days`), official Falcon semantic accent colors (`#2C7BE5`, `#27BCFD`, `#00D27A`, `#F5803E`, `#E63757`), updated sparkline/analytics/queue/recent-records sections, and clean **Court Diary**, **Justice Schedule**, and **Volume Book** overview cards retaining all exact requested metrics, animations, light/dark mode support, and navigation links.

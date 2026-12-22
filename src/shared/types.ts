@@ -187,6 +187,32 @@ export interface DashboardSummary {
     name: string;
     count: number;
   }>;
+  courtDairyStats?: {
+    totalCases: number;
+    todaysHearing: number;
+    tomorrowsHearing: number;
+    upcomingHearing: number;
+    overdueHearing: number;
+    pendingMatters: number;
+    disposedDecided: number;
+  };
+  justiceScheduleStats?: {
+    totalSchedules: number;
+    todaysSchedule: number;
+    upcomingSchedule: number;
+  };
+  volumeBookStats?: {
+    totalRecords: number;
+    totalJudgement: number;
+    totalDraft: number;
+    totalFinal: number;
+    totalDispatched: number;
+    judgementGiven: number;
+    awaitingDraft: number;
+    awaitingFinal: number;
+    awaitingDispatch: number;
+    completedCase: number;
+  };
 }
 
 export type AppPage =

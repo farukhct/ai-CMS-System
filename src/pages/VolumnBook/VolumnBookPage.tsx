@@ -24,7 +24,7 @@ import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DateField } from '../../components/common/DateField';
 import { EmptyState } from '../../components/common/EmptyState';
-import { PrintRecordSheet } from '../../components/common/PrintDocument';
+import { PrintRecordSheet, triggerPrintRecord, triggerPrintTable } from '../../components/common/PrintDocument';
 
 interface FormState {
   caseNo: string;
@@ -240,14 +240,63 @@ export const VolumnBookPage: React.FC = () => {
   };
 
   const handlePrintTable = () => {
-    setPrintMode('table');
-    setTimeout(() => window.print(), 80);
+    triggerPrintTable({
+      courtName: settings.courtName,
+      divisionName: settings.divisionName,
+      title: 'VolumnBook Registry Table',
+      headers: [
+        'Serial No',
+        'Case No',
+        'Result',
+        'Judgement Date',
+        'Draft Date',
+        'Final Date',
+        'Dispatch Date',
+        'Justice Name',
+        'Remarks',
+      ],
+      rows: records.map((r) => [
+        r.serialNo,
+        r.caseNo,
+        r.result || '—',
+        formatDateDMY(r.judgementDate),
+        formatDateDMY(r.draftDate),
+        formatDateDMY(r.finalDate),
+        formatDateDMY(r.sentDate),
+        r.justiceName || '—',
+        r.remarks || '—',
+      ]),
+      totalCount: total,
+      timeFormat: settings.timeFormat,
+      printSettings: settings,
+      prepareDom: () => setPrintMode('table'),
+    });
   };
 
   const handlePrintRecord = (rec: VolumeBookRecord) => {
-    setViewing(rec);
-    setPrintMode('record');
-    setTimeout(() => window.print(), 80);
+    triggerPrintRecord({
+      courtName: settings.courtName,
+      divisionName: settings.divisionName,
+      title: 'VolumnBook Official Record Sheet',
+      serialNo: rec.serialNo,
+      timeFormat: settings.timeFormat,
+      printSettings: settings,
+      fields: [
+        { label: 'Serial No', value: rec.serialNo },
+        { label: 'Case No', value: rec.caseNo },
+        { label: 'Result', value: rec.result },
+        { label: 'Justice Name', value: rec.justiceName },
+        { label: 'Judgement Date', value: formatDateDMY(rec.judgementDate) },
+        { label: 'Draft Date', value: formatDateDMY(rec.draftDate) },
+        { label: 'Final Date', value: formatDateDMY(rec.finalDate) },
+        { label: 'Dispatch Date', value: formatDateDMY(rec.sentDate) },
+        { label: 'Remarks', value: rec.remarks },
+      ],
+      prepareDom: () => {
+        setViewing(rec);
+        setPrintMode('record');
+      },
+    });
   };
 
   const activeFilterCount = [
@@ -301,7 +350,7 @@ export const VolumnBookPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Print Table</span>
+              <span>Print Volume</span>
             </button>
             {canCreate && (
               <button
@@ -1013,6 +1062,7 @@ export const VolumnBookPage: React.FC = () => {
           title="VolumnBook Official Record Sheet"
           serialNo={viewing.serialNo}
           timeFormat={settings.timeFormat}
+          printSettings={settings}
           fields={[
             { label: 'Serial No', value: viewing.serialNo },
             { label: 'Case No', value: viewing.caseNo },

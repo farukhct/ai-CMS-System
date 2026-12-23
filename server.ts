@@ -689,11 +689,16 @@ app.get('/api/dashboard/upcoming-schedules', requireAuth, requirePermission('das
 // ---------- Module A: CourtDairy ----------
 function filterCourtDairy(records: CourtDairyRecord[], query: Record<string, unknown>): CourtDairyRecord[] {
   const search = String(query.search ?? '').trim();
+  const scope = String(query.scope ?? 'all').trim(); // all | today | tomorrow | upcoming | past
+  const scopeField: 'dairyDate' | 'caseDate' =
+    String(query.scopeField ?? 'dairyDate').trim() === 'caseDate' ? 'caseDate' : 'dairyDate';
   const result = String(query.result ?? '').trim();
   const caseDateFrom = parseAnyDateToIso(String(query.caseDateFrom ?? ''));
   const caseDateTo = parseAnyDateToIso(String(query.caseDateTo ?? ''));
   const dairyDateFrom = parseAnyDateToIso(String(query.dairyDateFrom ?? ''));
   const dairyDateTo = parseAnyDateToIso(String(query.dairyDateTo ?? ''));
+  const today = getTodayIso();
+  const tomorrow = addDaysIso(today, 1);
 
   return records.filter((r) => {
     if (
@@ -715,6 +720,11 @@ function filterCourtDairy(records: CourtDairyRecord[], query: Record<string, unk
     ) {
       return false;
     }
+    const targetDate = r[scopeField];
+    if (scope === 'today' && targetDate !== today) return false;
+    if (scope === 'tomorrow' && targetDate !== tomorrow) return false;
+    if (scope === 'upcoming' && (!targetDate || targetDate <= tomorrow)) return false;
+    if (scope === 'past' && (!targetDate || targetDate >= today)) return false;
     if (result && r.result.toLowerCase() !== result.toLowerCase()) return false;
     if (caseDateFrom && r.caseDate < caseDateFrom) return false;
     if (caseDateTo && r.caseDate > caseDateTo) return false;
@@ -737,9 +747,21 @@ app.get('/api/court-dairy', requireAuth, requirePermission('court_dairy.view'), 
   const names = getUserNameMap(state);
   const decorated = decorateAuthors(sorted, names);
   const results = Array.from(new Set(state.courtDairy.map((r) => r.result).filter(Boolean))).sort();
+  const scopeField: 'dairyDate' | 'caseDate' =
+    String(req.query.scopeField ?? 'dairyDate').trim() === 'caseDate' ? 'caseDate' : 'dairyDate';
+  const today = getTodayIso();
+  const tomorrow = addDaysIso(today, 1);
+  const counts = {
+    all: state.courtDairy.length,
+    today: state.courtDairy.filter((r) => r[scopeField] === today).length,
+    tomorrow: state.courtDairy.filter((r) => r[scopeField] === tomorrow).length,
+    upcoming: state.courtDairy.filter((r) => Boolean(r[scopeField]) && r[scopeField] > tomorrow).length,
+    past: state.courtDairy.filter((r) => Boolean(r[scopeField]) && r[scopeField] < today).length,
+  };
   res.json({
     ...paginate(decorated, req.query.page, req.query.pageSize),
     facets: { results },
+    counts,
   });
 });
 
@@ -2540,6 +2562,19 @@ app.put('/api/settings', requireAuth, requirePermission('settings.manage'), asyn
         serialPrefixVolumeBook: parsed.serialPrefixVolumeBook.toUpperCase(),
         serialPrefixJusticeSchedule: parsed.serialPrefixJusticeSchedule.toUpperCase(),
         enforceVolumeDateSequence: parsed.enforceVolumeDateSequence,
+        printPaperSize: parsed.printPaperSize ?? state.settings.printPaperSize ?? 'A4',
+        printOrientation: parsed.printOrientation ?? state.settings.printOrientation ?? 'auto',
+        printMarginMm: parsed.printMarginMm ?? state.settings.printMarginMm ?? 12,
+        printFontSizePt: parsed.printFontSizePt ?? state.settings.printFontSizePt ?? 10,
+        printHeaderStyle: parsed.printHeaderStyle ?? state.settings.printHeaderStyle ?? 'official',
+        printHeaderColor: parsed.printHeaderColor ?? state.settings.printHeaderColor ?? 'navy',
+        printShowAddress: parsed.printShowAddress ?? state.settings.printShowAddress ?? true,
+        printShowTimestamp: parsed.printShowTimestamp ?? state.settings.printShowTimestamp ?? true,
+        printShowSignatures: parsed.printShowSignatures ?? state.settings.printShowSignatures ?? true,
+        printShowRowStriping: parsed.printShowRowStriping ?? state.settings.printShowRowStriping ?? true,
+        printSignatureLeft: parsed.printSignatureLeft ?? state.settings.printSignatureLeft ?? 'Prepared By',
+        printSignatureRight: parsed.printSignatureRight ?? state.settings.printSignatureRight ?? 'Verified / Registrar',
+        printFooterText: parsed.printFooterText ?? state.settings.printFooterText ?? '',
       };
       addActivityLog(state, {
         userId: req.authUser!.id,

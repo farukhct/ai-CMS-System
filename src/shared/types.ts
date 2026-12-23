@@ -109,6 +109,11 @@ export interface ActivityLogRecord {
   createdAt: string;
 }
 
+export type PrintPaperSize = 'A4' | 'Legal' | 'Letter';
+export type PrintOrientation = 'auto' | 'portrait' | 'landscape';
+export type PrintHeaderStyle = 'official' | 'compact' | 'minimal';
+export type PrintHeaderColor = 'navy' | 'cobalt' | 'slate' | 'black';
+
 export interface AppSettings {
   courtName: string;
   divisionName: string;
@@ -120,6 +125,20 @@ export interface AppSettings {
   serialPrefixVolumeBook: string;
   serialPrefixJusticeSchedule: string;
   enforceVolumeDateSequence: boolean;
+  // Print Setup
+  printPaperSize: PrintPaperSize;
+  printOrientation: PrintOrientation;
+  printMarginMm: number;
+  printFontSizePt: number;
+  printHeaderStyle: PrintHeaderStyle;
+  printHeaderColor: PrintHeaderColor;
+  printShowAddress: boolean;
+  printShowTimestamp: boolean;
+  printShowSignatures: boolean;
+  printShowRowStriping: boolean;
+  printSignatureLeft: string;
+  printSignatureRight: string;
+  printFooterText: string;
 }
 
 export type AutoBackupFrequency = 'hourly' | 'daily' | 'weekly';

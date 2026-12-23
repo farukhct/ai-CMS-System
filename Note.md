@@ -222,3 +222,45 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Time (UTC-08:00):** 08:33:00
 - **Affected Files:** `src/pages/Dashboard/DashboardPage.tsx`, `Note.md`
 - **Summary:** Updated the Dashboard UI/UX to follow the Falcon v3.26.0 Support Desk layout with crisp card-header/body/footer anatomy, subtle borders and shadows, a refined greeting and 3-column quick-KPI strip (`Total Records`, `Today's Desk`, `Last 7 Days`), official Falcon semantic accent colors (`#2C7BE5`, `#27BCFD`, `#00D27A`, `#F5803E`, `#E63757`), updated sparkline/analytics/queue/recent-records sections, and clean **Court Diary**, **Justice Schedule**, and **Volume Book** overview cards retaining all exact requested metrics, animations, light/dark mode support, and navigation links.
+
+
+## 27. Court Diary Unified Toolbar Card Updated to Match Justice Schedule
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 06:33:00
+- **Affected Files:** `src/pages/CourtDairy/CourtDairyPage.tsx`, `server.ts`, `Note.md`
+- **Summary:** Updated the Court Diary Unified Toolbar Card to match the Justice Schedule Unified Toolbar Card layout with segmented scope tabs and live counts (`All`, `Today`, `Upcoming`, `Past` based on Dairy Date), right-aligned view toggle (`Table`/`Calendar`), `Print Table`, and `Add Record` buttons, and a 12-column second row with search, compact `Filters` toggle (for Result and Case Date range drawer), Dairy Date From/To inputs, and inline `Reset` link. Added matching `scope` filtering and `counts` response to `GET /api/court-dairy`.
+
+
+## 28. Court Diary Tomorrow Scope Filter & Live Count Wired
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 06:40:30
+- **Affected Files:** `src/pages/CourtDairy/CourtDairyPage.tsx`, `server.ts`, `Note.md`
+- **Summary:** Fixed functionality for the user-added `Tomorrow` scope tab in Court Diary by adding `tomorrow` filtering and `counts.tomorrow` to `GET /api/court-dairy` (shifting `upcoming` to `> tomorrow` to match the Dashboard Court Diary card with no double-counting) and updating the `scope` and `counts` TypeScript types/state in `CourtDairyPage.tsx`.
+
+
+## 29. Court Diary Scope Tabs Date-Field Switcher (Dairy Date / Case Date)
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 06:49:00
+- **Affected Files:** `src/pages/CourtDairy/CourtDairyPage.tsx`, `server.ts`, `Note.md`
+- **Summary:** Diagnosed why the `Tomorrow` tab showed `0` — the 3 updated records (`CD-2026-0001`–`CD-2026-0003`) had their `Case Date` set to `2026-12-24` (tomorrow) while their `Dairy Date` remained `2026-12-22`, and the API filtered strictly by `Dairy Date` (0 records on `2026-12-24`). Added a `scopeField` parameter (`dairyDate` | `caseDate`, defaulting to `dairyDate` to match the Dashboard Court Diary card) in `GET /api/court-dairy`, a compact **By Dairy Date / By Case Date** selector beside the Court Diary scope tabs with tooltips, and a clear empty-state message showing which date field is active.
+
+
+## 30. Verified User Label Updates (`Print Dairy` / `Print Volume`)
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 06:55:15
+- **Affected Files:** `src/pages/CourtDairy/CourtDairyPage.tsx`, `src/pages/VolumnBook/VolumnBookPage.tsx`, `Note.md`
+- **Summary:** Noted and verified the user's print button label updates from `Print Table` to `Print Dairy` in Court Diary and `Print Volume` in Volume Book (aligning with `Print Schedule` in Justice Schedule); both TypeScript lint and production build passed with no errors.
+
+
+## 31. Fixed Print Buttons in CourtDiary, VolumnBook, and JusticeSchedule
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 07:00:00
+- **Affected Files:** `src/components/common/PrintDocument.tsx`, `src/pages/CourtDairy/CourtDairyPage.tsx`, `src/pages/VolumnBook/VolumnBookPage.tsx`, `src/pages/JusticeSchedule/JusticeSchedulePage.tsx`, `Note.md`
+- **Summary:** Fixed the table and individual record Print buttons across all three registry modules by replacing delayed `setTimeout(() => window.print(), 80)` calls with shared iframe-safe helpers (`triggerPrintTable` / `triggerPrintRecord`). The helpers flush React state synchronously via `flushSync`, run native `window.print()` within the user click gesture while listening for `beforeprint`, and automatically fall back to opening a clean, HTML-escaped A4 printable tab (landscape for >6 columns, portrait otherwise) via a `Blob` URL anchor click when the preview iframe blocks `window.print()`.
+
+
+## 32. Added Print Setup Facilities in Settings
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 07:08:00
+- **Affected Files:** `src/shared/types.ts`, `server/store.ts`, `server/validators.ts`, `server.ts`, `src/context/AuthContext.tsx`, `src/components/common/PrintDocument.tsx`, `src/pages/Settings/SettingsPage.tsx`, `src/pages/CourtDairy/CourtDairyPage.tsx`, `src/pages/VolumnBook/VolumnBookPage.tsx`, `src/pages/JusticeSchedule/JusticeSchedulePage.tsx`, `Note.md`
+- **Summary:** Added persistent **Print Setup** facilities in Settings covering paper size (`A4`, `Legal`, `Letter`), orientation (`Auto`, `Portrait`, `Landscape`), margin (5–30 mm), font size (8–14 pt), header style (`Official`, `Compact`, `Minimal`), accent color (`Navy`, `Cobalt`, `Slate`, `B&W`), custom left/right signature labels, optional footer note, and toggles for court address, timestamps, signature lines, and alternating row shading. Added a live mini print preview, **Reset Defaults**, and **Test Print** button, and wired the saved preferences into `PrintDocument.tsx`, CourtDiary, VolumnBook, and JusticeSchedule printouts.

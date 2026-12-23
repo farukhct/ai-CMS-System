@@ -30,7 +30,7 @@ import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DateField } from '../../components/common/DateField';
 import { EmptyState } from '../../components/common/EmptyState';
-import { PrintRecordSheet } from '../../components/common/PrintDocument';
+import { PrintRecordSheet, triggerPrintRecord, triggerPrintTable } from '../../components/common/PrintDocument';
 import {
   RegistryCalendar,
   getMonthBounds,
@@ -264,14 +264,47 @@ export const JusticeSchedulePage: React.FC = () => {
   };
 
   const handlePrintTable = () => {
-    setPrintMode('table');
-    setTimeout(() => window.print(), 80);
+    triggerPrintTable({
+      courtName: settings.courtName,
+      divisionName: settings.divisionName,
+      title: 'JusticeSchedule Registry',
+      headers: ['Serial No', 'Date', 'Time', 'Venue', 'Description', 'Remarks'],
+      rows: records.map((r) => [
+        r.serialNo,
+        formatDateDMY(r.scheduleDate),
+        formatScheduleTime(r.scheduleTime, settings.timeFormat),
+        r.venue,
+        r.description,
+        r.remarks || '—',
+      ]),
+      totalCount: total,
+      timeFormat: settings.timeFormat,
+      printSettings: settings,
+      prepareDom: () => setPrintMode('table'),
+    });
   };
 
   const handlePrintRecord = (rec: JusticeScheduleRecord) => {
-    setViewing(rec);
-    setPrintMode('record');
-    setTimeout(() => window.print(), 80);
+    triggerPrintRecord({
+      courtName: settings.courtName,
+      divisionName: settings.divisionName,
+      title: 'JusticeSchedule Official Notice',
+      serialNo: rec.serialNo,
+      timeFormat: settings.timeFormat,
+      printSettings: settings,
+      fields: [
+        { label: 'Serial No', value: rec.serialNo },
+        { label: 'Date', value: formatDateDMY(rec.scheduleDate) },
+        { label: 'Time', value: formatScheduleTime(rec.scheduleTime, settings.timeFormat) },
+        { label: 'Venue', value: rec.venue },
+        { label: 'Description', value: rec.description },
+        { label: 'Remarks', value: rec.remarks },
+      ],
+      prepareDom: () => {
+        setViewing(rec);
+        setPrintMode('record');
+      },
+    });
   };
 
   const todayIso = getTodayIso();
@@ -955,6 +988,7 @@ export const JusticeSchedulePage: React.FC = () => {
           title="JusticeSchedule Official Notice"
           serialNo={viewing.serialNo}
           timeFormat={settings.timeFormat}
+          printSettings={settings}
           fields={[
             { label: 'Serial No', value: viewing.serialNo },
             { label: 'Date', value: formatDateDMY(viewing.scheduleDate) },

@@ -26,7 +26,7 @@ import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { DateField } from '../../components/common/DateField';
 import { EmptyState } from '../../components/common/EmptyState';
-import { PrintRecordSheet } from '../../components/common/PrintDocument';
+import { PrintRecordSheet, triggerPrintRecord, triggerPrintTable } from '../../components/common/PrintDocument';
 import {
   RegistryCalendar,
   getMonthBounds,
@@ -63,10 +63,13 @@ export const CourtDairyPage: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [counts, setCounts] = useState({ all: 0, today: 0, tomorrow: 0, upcoming: 0, past: 0 });
   const [facets, setFacets] = useState<{ results: string[] }>({ results: [] });
   const [loading, setLoading] = useState(true);
 
   // Filters
+  const [scope, setScope] = useState<'all' | 'today' | 'tomorrow' | 'upcoming' | 'past'>('all');
+  const [scopeField, setScopeField] = useState<'dairyDate' | 'caseDate'>('dairyDate');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [resultFilter, setResultFilter] = useState('');
@@ -112,6 +115,8 @@ export const CourtDairyPage: React.FC = () => {
       const qs = new URLSearchParams({
         page: String(page),
         pageSize: '15',
+        scope,
+        scopeField,
         sortBy,
         sortDir,
       });
@@ -122,7 +127,12 @@ export const CourtDairyPage: React.FC = () => {
       if (dairyDateFrom) qs.set('dairyDateFrom', dairyDateFrom);
       if (dairyDateTo) qs.set('dairyDateTo', dairyDateTo);
 
-      const data = await apiFetch<PaginatedResponse<CourtDairyRecord> & { facets: { results: string[] } }>(
+      const data = await apiFetch<
+        PaginatedResponse<CourtDairyRecord> & {
+          facets: { results: string[] };
+          counts?: { all: number; today: number; tomorrow: number; upcoming: number; past: number };
+        }
+      >(
         `/api/court-dairy?${qs.toString()}`,
       );
       setRecords(data.items);
@@ -130,12 +140,13 @@ export const CourtDairyPage: React.FC = () => {
       setTotalPages(data.totalPages);
       if (data.page !== page) setPage(data.page);
       setFacets(data.facets || { results: [] });
+      if (data.counts) setCounts(data.counts);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to load CourtDairy records.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [page, sortBy, sortDir, debouncedSearch, resultFilter, caseDateFrom, caseDateTo, dairyDateFrom, dairyDateTo, showToast]);
+  }, [page, scope, scopeField, sortBy, sortDir, debouncedSearch, resultFilter, caseDateFrom, caseDateTo, dairyDateFrom, dairyDateTo, showToast]);
 
   useEffect(() => {
     fetchRecords();
@@ -154,6 +165,7 @@ export const CourtDairyPage: React.FC = () => {
         const qs = new URLSearchParams({
           page: String(currentPage),
           pageSize: '200',
+          scopeField,
           sortBy: calDateField,
           sortDir: 'asc',
         });
@@ -167,10 +179,15 @@ export const CourtDairyPage: React.FC = () => {
         if (debouncedSearch) qs.set('search', debouncedSearch);
         if (resultFilter) qs.set('result', resultFilter);
 
-        const data = await apiFetch<PaginatedResponse<CourtDairyRecord>>(
+        const data = await apiFetch<
+          PaginatedResponse<CourtDairyRecord> & {
+            counts?: { all: number; today: number; tomorrow: number; upcoming: number; past: number };
+          }
+        >(
           `/api/court-dairy?${qs.toString()}`,
         );
         collected.push(...data.items);
+        if (data.counts) setCounts(data.counts);
         pages = data.totalPages;
         currentPage += 1;
       } while (currentPage <= pages && currentPage <= 10);
@@ -181,7 +198,7 @@ export const CourtDairyPage: React.FC = () => {
     } finally {
       setCalLoading(false);
     }
-  }, [viewMode, calMonth, calDateField, debouncedSearch, resultFilter, showToast]);
+  }, [viewMode, calMonth, calDateField, scopeField, debouncedSearch, resultFilter, showToast]);
 
   useEffect(() => {
     fetchCalendarRecords();
@@ -292,6 +309,7 @@ export const CourtDairyPage: React.FC = () => {
   const clearFilters = () => {
     setSearch('');
     setDebouncedSearch('');
+    setScope('all');
     setResultFilter('');
     setCaseDateFrom('');
     setCaseDateTo('');
@@ -301,23 +319,59 @@ export const CourtDairyPage: React.FC = () => {
   };
 
   const handlePrintTable = () => {
-    setPrintMode('table');
-    setTimeout(() => window.print(), 80);
+    triggerPrintTable({
+      courtName: settings.courtName,
+      divisionName: settings.divisionName,
+      title: 'CourtDairy Registry Table',
+      headers: ['Serial No', 'Case Date', 'Case Number', 'Result', 'Dairy Date', 'Description', 'Remarks'],
+      rows: records.map((r) => [
+        r.serialNo,
+        formatDateDMY(r.caseDate),
+        r.caseNumber,
+        r.result,
+        formatDateDMY(r.dairyDate),
+        r.description || '—',
+        r.remarks || '—',
+      ]),
+      totalCount: total,
+      timeFormat: settings.timeFormat,
+      printSettings: settings,
+      prepareDom: () => setPrintMode('table'),
+    });
   };
 
   const handlePrintRecord = (rec: CourtDairyRecord) => {
-    setViewing(rec);
-    setPrintMode('record');
-    setTimeout(() => window.print(), 80);
+    triggerPrintRecord({
+      courtName: settings.courtName,
+      divisionName: settings.divisionName,
+      title: 'CourtDairy Official Record Sheet',
+      serialNo: rec.serialNo,
+      timeFormat: settings.timeFormat,
+      printSettings: settings,
+      fields: [
+        { label: 'Serial No', value: rec.serialNo },
+        { label: 'Case Date', value: formatDateDMY(rec.caseDate) },
+        { label: 'Case Number', value: rec.caseNumber },
+        { label: 'Result', value: rec.result },
+        { label: 'Dairy Date', value: formatDateDMY(rec.dairyDate) },
+        { label: 'Description', value: rec.description },
+        { label: 'Remarks', value: rec.remarks },
+      ],
+      prepareDom: () => {
+        setViewing(rec);
+        setPrintMode('record');
+      },
+    });
   };
 
-  const activeFilterCount = [
+  const advancedFilterCount = [
     resultFilter,
     caseDateFrom,
     caseDateTo,
-    dairyDateFrom,
-    dairyDateTo,
   ].filter(Boolean).length;
+  const hasActiveToolbarFilters = Boolean(
+    dairyDateFrom || dairyDateTo || resultFilter || caseDateFrom || caseDateTo || search || scope !== 'all',
+  );
   const pageStart = total === 0 ? 0 : (page - 1) * 15 + 1;
   const pageEnd = Math.min(total, page * 15);
 
@@ -327,38 +381,50 @@ export const CourtDairyPage: React.FC = () => {
       {/* Unified Toolbar Card */}
       <div className="no-print rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#11192c]/95 backdrop-blur-[2px] shadow-[0_2px_12px_-4px_rgba(42,53,71,0.06)] p-4 space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1">
-            <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search Serial No, Case Number, Result, Description..."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
-              />
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800/80">
+              {[
+                { id: 'all', label: `All (${counts.all})` },
+                { id: 'today', label: `Today (${counts.today})` },
+                { id: 'tomorrow', label: `Tomorrow (${counts.tomorrow})` },
+                { id: 'upcoming', label: `Upcoming (${counts.upcoming})` },
+                { id: 'past', label: `Past (${counts.past})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  title={
+                    tab.id === 'all'
+                      ? 'Show all Court Diary records'
+                      : `Filter by ${scopeField === 'caseDate' ? 'Case Date' : 'Dairy Date'}`
+                  }
+                  onClick={() => {
+                    setScope(tab.id as typeof scope);
+                    setPage(1);
+                  }}
+                  className={`px-3 py-1.5 text-sm font-medium rounded-md tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    scope === tab.id
+                      ? 'bg-white dark:bg-[#11192c] text-[#2a3547] dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-[#2a3547] dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            <button
-              type="button"
-              onClick={() => setShowFilters((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showFilters || activeFilterCount > 0
-                  ? 'border-brand-200 dark:border-brand-700/70 bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-200'
-                  : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
+            <select
+              value={scopeField}
+              onChange={(e) => {
+                setScopeField(e.target.value as 'dairyDate' | 'caseDate');
+                setPage(1);
+              }}
+              aria-label="Date field for scope tabs"
+              title="Choose which date field the All, Today, Tomorrow, Upcoming, and Past tabs use"
+              className="rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors cursor-pointer"
             >
-              <Filter className="w-4 h-4" />
-              <span>{activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filters'}</span>
-            </button>
-            {(activeFilterCount > 0 || search) && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-xs font-medium text-brand-600 dark:text-brand-200 hover:underline whitespace-nowrap cursor-pointer"
-              >
-                Reset
-              </button>
-            )}
+              <option value="dairyDate">By Dairy Date</option>
+              <option value="caseDate">By Case Date</option>
+            </select>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -394,7 +460,7 @@ export const CourtDairyPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Print Table</span>
+              <span>Print Dairy</span>
             </button>
             {canCreate && (
               <button
@@ -409,10 +475,74 @@ export const CourtDairyPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Search & Date Range */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-200/70 dark:border-slate-800/80">
+          <div className="md:col-span-6 flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search Serial No, Case Number, Result, Description..."
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] pl-9 pr-3 py-2 text-sm text-[#2a3547] dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showFilters || advancedFilterCount > 0
+                  ? 'border-brand-200 dark:border-brand-700/70 bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-200'
+                  : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+              title="Toggle Result and Case Date filters"
+            >
+              <Filter className="w-4 h-4" />
+              <span>{advancedFilterCount > 0 ? `Filters (${advancedFilterCount})` : 'Filters'}</span>
+            </button>
+          </div>
+          <div className="md:col-span-3">
+            <input
+              type="date"
+              value={dairyDateFrom}
+              onChange={(e) => {
+                setDairyDateFrom(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter from date"
+              title="Dairy Date From"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
+            />
+          </div>
+          <div className="md:col-span-3 flex items-center gap-2">
+            <input
+              type="date"
+              value={dairyDateTo}
+              onChange={(e) => {
+                setDairyDateTo(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter to date"
+              title="Dairy Date To"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
+            />
+            {hasActiveToolbarFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-xs font-medium text-brand-600 dark:text-brand-200 whitespace-nowrap hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
         {/* Expandable Inline Filter Drawer */}
         {showFilters && (
           <div className="pt-3.5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                   Result
@@ -459,37 +589,9 @@ export const CourtDairyPage: React.FC = () => {
                   className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  Dairy Date From
-                </label>
-                <input
-                  type="date"
-                  value={dairyDateFrom}
-                  onChange={(e) => {
-                    setDairyDateFrom(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
-                  Dairy Date To
-                </label>
-                <input
-                  type="date"
-                  value={dairyDateTo}
-                  onChange={(e) => {
-                    setDairyDateTo(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#0b1120] focus:bg-white dark:focus:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3 py-2 text-sm tabular-nums"
-                />
-              </div>
             </div>
             <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span>{activeFilterCount > 0 ? `${activeFilterCount} filter(s) active` : 'No advanced filters applied'}</span>
+              <span>{advancedFilterCount > 0 ? `${advancedFilterCount} advanced filter(s) active` : 'No advanced filters applied'}</span>
               <button
                 type="button"
                 onClick={clearFilters}
@@ -598,8 +700,10 @@ export const CourtDairyPage: React.FC = () => {
             icon={FileText}
             title="No CourtDairy records found"
             description={
-              debouncedSearch || activeFilterCount > 0
-                ? 'No entries match your active search or date filters.'
+              hasActiveToolbarFilters
+                ? scope !== 'all' && !debouncedSearch && advancedFilterCount === 0 && !dairyDateFrom && !dairyDateTo
+                  ? `No entries match "${scope}" by ${scopeField === 'caseDate' ? 'Case Date' : 'Dairy Date'}.`
+                  : 'No entries match your active search or date filters.'
                 : 'Start recording daily court cases. Serial numbers are generated automatically on the server.'
             }
             actionLabel={canCreate ? 'Add First CourtDairy Record' : undefined}
@@ -1068,6 +1172,7 @@ export const CourtDairyPage: React.FC = () => {
           title="CourtDairy Official Record Sheet"
           serialNo={viewing.serialNo}
           timeFormat={settings.timeFormat}
+          printSettings={settings}
           fields={[
             { label: 'Serial No', value: viewing.serialNo },
             { label: 'Case Date', value: formatDateDMY(viewing.caseDate) },

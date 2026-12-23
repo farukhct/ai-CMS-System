@@ -117,6 +117,19 @@ export const settingsSchema = z.object({
   serialPrefixVolumeBook: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9]+$/),
   serialPrefixJusticeSchedule: z.string().trim().min(1).max(8).regex(/^[A-Za-z0-9]+$/),
   enforceVolumeDateSequence: z.boolean(),
+  printPaperSize: z.enum(['A4', 'Legal', 'Letter']).optional(),
+  printOrientation: z.enum(['auto', 'portrait', 'landscape']).optional(),
+  printMarginMm: z.number().int().min(5).max(30).optional(),
+  printFontSizePt: z.number().int().min(8).max(14).optional(),
+  printHeaderStyle: z.enum(['official', 'compact', 'minimal']).optional(),
+  printHeaderColor: z.enum(['navy', 'cobalt', 'slate', 'black']).optional(),
+  printShowAddress: z.boolean().optional(),
+  printShowTimestamp: z.boolean().optional(),
+  printShowSignatures: z.boolean().optional(),
+  printShowRowStriping: z.boolean().optional(),
+  printSignatureLeft: z.string().trim().max(60).optional(),
+  printSignatureRight: z.string().trim().max(60).optional(),
+  printFooterText: z.string().trim().max(160).optional(),
 });
 
 export const updateRolePermissionsSchema = z.object({

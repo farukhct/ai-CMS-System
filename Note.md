@@ -264,3 +264,10 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Time (UTC-08:00):** 07:08:00
 - **Affected Files:** `src/shared/types.ts`, `server/store.ts`, `server/validators.ts`, `server.ts`, `src/context/AuthContext.tsx`, `src/components/common/PrintDocument.tsx`, `src/pages/Settings/SettingsPage.tsx`, `src/pages/CourtDairy/CourtDairyPage.tsx`, `src/pages/VolumnBook/VolumnBookPage.tsx`, `src/pages/JusticeSchedule/JusticeSchedulePage.tsx`, `Note.md`
 - **Summary:** Added persistent **Print Setup** facilities in Settings covering paper size (`A4`, `Legal`, `Letter`), orientation (`Auto`, `Portrait`, `Landscape`), margin (5–30 mm), font size (8–14 pt), header style (`Official`, `Compact`, `Minimal`), accent color (`Navy`, `Cobalt`, `Slate`, `B&W`), custom left/right signature labels, optional footer note, and toggles for court address, timestamps, signature lines, and alternating row shading. Added a live mini print preview, **Reset Defaults**, and **Test Print** button, and wired the saved preferences into `PrintDocument.tsx`, CourtDiary, VolumnBook, and JusticeSchedule printouts.
+
+
+## 33. Added Custom Print Header Fields in Settings Print Setup
+- **Date:** 2026-12-23
+- **Time (UTC-08:00):** 07:27:30
+- **Affected Files:** `src/shared/types.ts`, `server/store.ts`, `server/validators.ts`, `server.ts`, `src/context/AuthContext.tsx`, `src/components/common/PrintDocument.tsx`, `src/pages/Settings/SettingsPage.tsx`, `Note.md`
+- **Summary:** Added a **Custom Print Header** subsection inside Settings → **Print Setup** with optional **Custom Header Title** (falls back to Court / Office Name), **Custom Header Subtitle** (falls back to Division / Section), and **Custom Header Note / Contact Line**. Saved values are persisted in `cms-db.json` and reflected across the Live Print Preview, Test Print, `PrintRecordSheet`, and all CourtDiary, VolumnBook, and JusticeSchedule printouts.

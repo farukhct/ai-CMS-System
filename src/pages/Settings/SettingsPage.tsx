@@ -20,6 +20,9 @@ const PRINT_DEFAULTS: Pick<
   | 'printFontSizePt'
   | 'printHeaderStyle'
   | 'printHeaderColor'
+  | 'printHeaderTitle'
+  | 'printHeaderSubtitle'
+  | 'printHeaderNote'
   | 'printShowAddress'
   | 'printShowTimestamp'
   | 'printShowSignatures'
@@ -34,6 +37,9 @@ const PRINT_DEFAULTS: Pick<
   printFontSizePt: 10,
   printHeaderStyle: 'official',
   printHeaderColor: 'navy',
+  printHeaderTitle: '',
+  printHeaderSubtitle: '',
+  printHeaderNote: '',
   printShowAddress: true,
   printShowTimestamp: true,
   printShowSignatures: true,
@@ -348,6 +354,50 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        <div className="space-y-3 rounded-lg border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-[#0b1120]/60 p-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Custom Print Header</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Optional overrides for the heading shown at the top of printed sheets. Leave blank to use the Court Office Profile above.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Custom Header Title</label>
+              <input
+                type="text"
+                maxLength={160}
+                value={form.printHeaderTitle}
+                onChange={(e) => setForm((f) => ({ ...f, printHeaderTitle: e.target.value }))}
+                placeholder={form.courtName || 'Court / Office Name'}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Custom Header Subtitle</label>
+              <input
+                type="text"
+                maxLength={160}
+                value={form.printHeaderSubtitle}
+                onChange={(e) => setForm((f) => ({ ...f, printHeaderSubtitle: e.target.value }))}
+                placeholder={form.divisionName || 'Division / Section'}
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Custom Header Note / Contact Line (optional)</label>
+            <input
+              type="text"
+              maxLength={200}
+              value={form.printHeaderNote}
+              onChange={(e) => setForm((f) => ({ ...f, printHeaderNote: e.target.value }))}
+              placeholder="e.g. Phone, email, memo number, or official notice line"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0b1120] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-colors px-3.5 py-2 text-sm"
+            />
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1">Left Signature Label</label>
@@ -448,11 +498,16 @@ export const SettingsPage: React.FC = () => {
                 className={form.printHeaderStyle === 'compact' ? 'text-xs font-bold' : 'text-sm font-bold'}
                 style={{ color: accentHex }}
               >
-                {form.courtName || 'Court Name'}
+                {form.printHeaderTitle.trim() || form.courtName || 'Court Name'}
               </div>
-              <div className="text-[10px] text-slate-600">{form.divisionName || 'Division'}</div>
+              <div className="text-[10px] text-slate-600">
+                {form.printHeaderSubtitle.trim() || form.divisionName || 'Division'}
+              </div>
               {form.printShowAddress && form.address && (
                 <div className="text-[9px] text-slate-500">{form.address}</div>
+              )}
+              {form.printHeaderNote.trim() && (
+                <div className="text-[8.5px] italic text-slate-500">{form.printHeaderNote.trim()}</div>
               )}
               {form.printShowTimestamp && (
                 <div className="text-[8.5px] font-mono text-slate-400 mt-0.5">

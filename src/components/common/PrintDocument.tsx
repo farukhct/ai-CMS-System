@@ -25,6 +25,9 @@ function resolvePrintConfig(s?: Partial<AppSettings>) {
     fontSizePt: Math.min(14, Math.max(8, Number(s?.printFontSizePt ?? 10) || 10)),
     headerStyle: s?.printHeaderStyle ?? 'official',
     headerColor: s?.printHeaderColor ?? 'navy',
+    headerTitle: (s?.printHeaderTitle ?? '').trim(),
+    headerSubtitle: (s?.printHeaderSubtitle ?? '').trim(),
+    headerNote: (s?.printHeaderNote ?? '').trim(),
     showAddress: s?.printShowAddress ?? true,
     showTimestamp: s?.printShowTimestamp ?? true,
     showSignatures: s?.printShowSignatures ?? true,
@@ -69,11 +72,14 @@ export const PrintRecordSheet: React.FC<PrintRecordProps> = ({
         }}
       >
         <h1 className={cfg.headerStyle === 'compact' ? 'text-lg font-bold' : 'text-xl font-bold'} style={{ color: accent }}>
-          {courtName}
+          {cfg.headerTitle || courtName}
         </h1>
-        <p className="text-xs text-slate-600 mt-0.5">{divisionName}</p>
+        <p className="text-xs text-slate-600 mt-0.5">{cfg.headerSubtitle || divisionName}</p>
         {cfg.showAddress && cfg.address && (
           <p className="text-[11px] text-slate-500 mt-0.5">{cfg.address}</p>
+        )}
+        {cfg.headerNote && (
+          <p className="text-[10.5px] text-slate-500 mt-0.5 italic">{cfg.headerNote}</p>
         )}
         <p className="text-sm font-semibold text-slate-900 mt-2">{title}</p>
         <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
@@ -163,9 +169,10 @@ function wrapPrintDocument(params: {
   const { cfg } = params;
   const accent = PRINT_ACCENT_HEX[cfg.headerColor];
   const safeTitle = escapeHtml(params.title);
-  const safeCourt = escapeHtml(params.courtName);
-  const safeDivision = escapeHtml(params.divisionName);
+  const safeCourt = escapeHtml(cfg.headerTitle || params.courtName);
+  const safeDivision = escapeHtml(cfg.headerSubtitle || params.divisionName);
   const safeAddress = escapeHtml(cfg.address);
+  const safeHeaderNote = escapeHtml(cfg.headerNote);
   const safeMeta = escapeHtml(params.meta);
   const sheetWidth = params.isLandscape
     ? PAPER_WIDTH_MM[cfg.paperSize].landscape
@@ -255,6 +262,12 @@ function wrapPrintDocument(params: {
       font-size: 0.85em;
       color: #64748b;
     }
+    .doc-header .header-note {
+      margin: 2px 0 0;
+      font-size: 0.82em;
+      color: #64748b;
+      font-style: italic;
+    }
     .doc-header .title {
       margin: 7px 0 0;
       font-size: 1.15em;
@@ -342,6 +355,7 @@ function wrapPrintDocument(params: {
       <h1>${safeCourt}</h1>
       <p class="division">${safeDivision}</p>
       ${cfg.showAddress && safeAddress ? `<p class="address">${safeAddress}</p>` : ''}
+      ${safeHeaderNote ? `<p class="header-note">${safeHeaderNote}</p>` : ''}
       <p class="title">${safeTitle}</p>
       <p class="meta">${safeMeta}</p>
     </div>

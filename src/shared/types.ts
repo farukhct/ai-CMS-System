@@ -132,6 +132,9 @@ export interface AppSettings {
   printFontSizePt: number;
   printHeaderStyle: PrintHeaderStyle;
   printHeaderColor: PrintHeaderColor;
+  printHeaderTitle: string;
+  printHeaderSubtitle: string;
+  printHeaderNote: string;
   printShowAddress: boolean;
   printShowTimestamp: boolean;
   printShowSignatures: boolean;

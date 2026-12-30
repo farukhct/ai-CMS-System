@@ -271,3 +271,24 @@ All timestamps are shown in local time (`UTC-08:00`) in chronological sequence.
 - **Time (UTC-08:00):** 07:27:30
 - **Affected Files:** `src/shared/types.ts`, `server/store.ts`, `server/validators.ts`, `server.ts`, `src/context/AuthContext.tsx`, `src/components/common/PrintDocument.tsx`, `src/pages/Settings/SettingsPage.tsx`, `Note.md`
 - **Summary:** Added a **Custom Print Header** subsection inside Settings → **Print Setup** with optional **Custom Header Title** (falls back to Court / Office Name), **Custom Header Subtitle** (falls back to Division / Section), and **Custom Header Note / Contact Line**. Saved values are persisted in `cms-db.json` and reflected across the Live Print Preview, Test Print, `PrintRecordSheet`, and all CourtDiary, VolumnBook, and JusticeSchedule printouts.
+
+
+## 34. Updated Dashboard Design to CoreUI Free React v5 (Light Theme)
+- **Date:** 2026-12-29
+- **Time (UTC-08:00):** 21:12:00
+- **Affected Files:** `src/pages/Dashboard/DashboardPage.tsx`, `src/index.css`, `Note.md`
+- **Summary:** Redesigned the Dashboard to follow the **CoreUI Free React Admin Template v5 (Light theme)** visual language with a `#f3f4f7` light canvas, crisp `#ffffff` / `#212631` hairline-bordered cards (`#dbdfe6` / `#323a49`), and CoreUI semantic accents (`#5856d6`, `#2178d4`, `#f9b115`, `#d33b3b`, `#1b9e3e`). Added the 4 signature solid-color sparkline KPI hero cards (**Total Records**, **Court Diary**, **Volume Book**, **Today's Desk**), the full-width **Registry Activity** chart card with joined button groups and a 5-column progress footer, CoreUI-styled **Court Diary**, **Justice Schedule**, and **Volume Book** overview cards with horizontal progress rows, a combined **Case Result Distribution & Registry Mix** split card, the tabbed **Upcoming Schedule / Recent Activity** panel, and the **Recent Registry Records** table while preserving all exact labels, live data, clickable links, and light/dark mode contrast.
+
+
+## 35. Updated Dashboard UI/UX to DropX Admin Style
+- **Date:** 2026-12-29
+- **Time (UTC-08:00):** 21:25:00
+- **Affected Files:** `src/pages/Dashboard/DashboardPage.tsx`, `src/index.css`, `Note.md`
+- **Summary:** Updated the Dashboard UI/UX to follow the modern **DropX Admin** (Tailwind CSS v4 SaaS) aesthetic with an airy `#f8fafc` light canvas (`slate-900` dark surfaces), `rounded-xl` hairline-bordered cards, a clean minimal header, 4 refined KPI cards with subtle tinted icon tiles and inline sparklines, an 8/4 bento analytics section pairing **Registry Activity** with a switchable **Case Results / Registry Mix** donut card, clean **Court Diary**, **Justice Schedule**, and **Volume Book** overview cards, and a crisp **Upcoming Schedule / Recent Activity** + **Recent Registry Records** table row. All exact labels, live data, clickable links, reduced-motion support, and light/dark mode contrast are preserved.
+
+
+## 36. Added Full Print Header and Footer Controls in Settings Print Setup
+- **Date:** 2026-12-29
+- **Time (UTC-08:00):** 21:35:00
+- **Affected Files:** `src/shared/types.ts`, `src/context/AuthContext.tsx`, `server/store.ts`, `server/validators.ts`, `server.ts`, `src/components/common/PrintDocument.tsx`, `src/pages/Settings/SettingsPage.tsx`, `Note.md`
+- **Summary:** Expanded Settings → **Print Setup** with full **Print Header** controls (show/hide toggle, custom title/subtitle/note, left/center/right alignment, title font size, uppercase toggle, bottom border style & width, text & background hex colors with clear buttons, padding, emblem/logo toggle, report title & metadata toggles) and full **Print Footer** controls (show/hide toggle, left/center/right text fields, 3-column split or left/center/right layout, footer font size, top border style & width, text & background hex colors, padding, page numbers `Page X of Y`, repeat-on-every-page option, and signature block toggle/labels). Added strict Zod validation (including hex color safety), persisted all fields in `cms-db.json`, wired them into `PrintRecordSheet`, `triggerPrintTable`, and `triggerPrintRecord`, and updated the Live Print Preview and Test Print.

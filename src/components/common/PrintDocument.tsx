@@ -1,7 +1,11 @@
 import React from 'react';
 import { flushSync } from 'react-dom';
 import { formatDateTimeDMY } from '../../shared/dates';
-import type { AppSettings, PrintHeaderColor } from '../../shared/types';
+import type {
+  AppSettings,
+  PrintBorderStyle,
+  PrintHeaderColor,
+} from '../../shared/types';
 
 export const PRINT_ACCENT_HEX: Record<PrintHeaderColor, string> = {
   navy: '#0b4482',
@@ -10,31 +14,86 @@ export const PRINT_ACCENT_HEX: Record<PrintHeaderColor, string> = {
   black: '#0f172a',
 };
 
+const PRINT_LOGO_PATH = '/assets/aistudio/Logo_087b2dbc.jpg';
+
 const PAPER_WIDTH_MM: Record<'A4' | 'Legal' | 'Letter', { portrait: string; landscape: string }> = {
   A4: { portrait: '210mm', landscape: '297mm' },
   Legal: { portrait: '216mm', landscape: '356mm' },
   Letter: { portrait: '216mm', landscape: '279mm' },
 };
 
-function resolvePrintConfig(s?: Partial<AppSettings>) {
+export function sanitizeHexColor(raw: string | undefined): string {
+  const val = (raw ?? '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(val) ? val : '';
+}
+
+function resolveBorderCss(style: PrintBorderStyle, widthPx: number, color: string): string {
+  if (style === 'none' || widthPx <= 0) return 'none';
+  const clampedWidth = Math.min(4, Math.max(1, widthPx));
+  // CSS double border needs at least 3px to render two distinct lines
+  const effectiveWidth = style === 'double' ? Math.max(3, clampedWidth) : clampedWidth;
+  return `${effectiveWidth}px ${style} ${color}`;
+}
+
+export function resolvePrintConfig(s?: Partial<AppSettings>) {
+  const headerStyle = s?.printHeaderStyle ?? 'official';
+  const headerColor = s?.printHeaderColor ?? 'navy';
+  const accentHex = PRINT_ACCENT_HEX[headerColor];
+
+  const defaultHeaderAlign = headerStyle === 'minimal' ? 'left' : 'center';
+  const defaultBorderWidth = headerStyle === 'official' ? 2 : 1;
+
+  const customHeaderText = sanitizeHexColor(s?.printHeaderTextColor);
+  const customHeaderBg = sanitizeHexColor(s?.printHeaderBgColor);
+  const customFooterText = sanitizeHexColor(s?.printFooterTextColor);
+  const customFooterBg = sanitizeHexColor(s?.printFooterBgColor);
+
   return {
     address: s?.address ?? '',
     paperSize: s?.printPaperSize ?? 'A4',
     orientation: s?.printOrientation ?? 'auto',
     marginMm: Math.min(30, Math.max(5, Number(s?.printMarginMm ?? 12) || 12)),
     fontSizePt: Math.min(14, Math.max(8, Number(s?.printFontSizePt ?? 10) || 10)),
-    headerStyle: s?.printHeaderStyle ?? 'official',
-    headerColor: s?.printHeaderColor ?? 'navy',
+    headerStyle,
+    headerColor,
+    accentHex,
+    // Header controls
+    showHeader: s?.printShowHeader ?? true,
     headerTitle: (s?.printHeaderTitle ?? '').trim(),
     headerSubtitle: (s?.printHeaderSubtitle ?? '').trim(),
     headerNote: (s?.printHeaderNote ?? '').trim(),
+    headerAlign: s?.printHeaderAlign ?? defaultHeaderAlign,
+    headerTitleSizePt: Math.min(28, Math.max(10, Number(s?.printHeaderTitleSizePt ?? 16) || 16)),
+    headerUppercase: s?.printHeaderUppercase ?? false,
+    headerBorderStyle: s?.printHeaderBorderStyle ?? 'solid',
+    headerBorderWidthPx: Math.min(4, Math.max(0, Number(s?.printHeaderBorderWidthPx ?? defaultBorderWidth))),
+    headerBgColor: customHeaderBg,
+    headerTextColor: customHeaderText || accentHex,
+    headerPaddingMm: Math.min(20, Math.max(0, Number(s?.printHeaderPaddingMm ?? (headerStyle === 'compact' ? 2 : 4)))),
+    headerShowLogo: s?.printHeaderShowLogo ?? false,
+    headerShowDocTitle: s?.printHeaderShowDocTitle ?? true,
+    headerShowMeta: s?.printHeaderShowMeta ?? true,
     showAddress: s?.printShowAddress ?? true,
     showTimestamp: s?.printShowTimestamp ?? true,
     showSignatures: s?.printShowSignatures ?? true,
     showRowStriping: s?.printShowRowStriping ?? true,
     signatureLeft: (s?.printSignatureLeft ?? 'Prepared By').trim() || 'Prepared By',
     signatureRight: (s?.printSignatureRight ?? 'Verified / Registrar').trim() || 'Verified / Registrar',
+    // Footer controls
+    showFooter: s?.printShowFooter ?? true,
     footerText: (s?.printFooterText ?? '').trim(),
+    footerLeft: (s?.printFooterLeft ?? '').trim(),
+    footerCenter: (s?.printFooterCenter ?? '').trim(),
+    footerRight: (s?.printFooterRight ?? '').trim(),
+    footerAlign: s?.printFooterAlign ?? 'split',
+    footerFontSizePt: Math.min(12, Math.max(6, Number(s?.printFooterFontSizePt ?? 8) || 8)),
+    footerBorderStyle: s?.printFooterBorderStyle ?? 'solid',
+    footerBorderWidthPx: Math.min(4, Math.max(0, Number(s?.printFooterBorderWidthPx ?? 1))),
+    footerBgColor: customFooterBg,
+    footerTextColor: customFooterText || '#64748b',
+    footerPaddingMm: Math.min(20, Math.max(0, Number(s?.printFooterPaddingMm ?? 2))),
+    footerShowPageNumber: s?.printFooterShowPageNumber ?? true,
+    footerRepeatOnPages: s?.printFooterRepeatOnPages ?? false,
   };
 }
 
@@ -58,35 +117,84 @@ export const PrintRecordSheet: React.FC<PrintRecordProps> = ({
   printSettings,
 }) => {
   const cfg = resolvePrintConfig(printSettings);
-  const accent = PRINT_ACCENT_HEX[cfg.headerColor];
+  const generated = formatDateTimeDMY(new Date().toISOString(), timeFormat);
+  const headerBorderColor = cfg.headerStyle === 'minimal' ? '#cbd5e1' : cfg.accentHex;
+  const headerBorder = resolveBorderCss(cfg.headerBorderStyle, cfg.headerBorderWidthPx, headerBorderColor);
+  const footerBorder = resolveBorderCss(cfg.footerBorderStyle, cfg.footerBorderWidthPx, '#cbd5e1');
+  const alignClass =
+    cfg.headerAlign === 'left'
+      ? 'text-left'
+      : cfg.headerAlign === 'right'
+        ? 'text-right'
+        : 'text-center';
+  const leftFooter = cfg.footerLeft || cfg.footerText || `${courtName} — CMS-System`;
+  const rightFooter = cfg.footerRight || (cfg.showTimestamp ? `Printed ${generated}` : '');
+  const footerTextAlign =
+    cfg.footerAlign === 'center'
+      ? 'text-center'
+      : cfg.footerAlign === 'right'
+        ? 'text-right'
+        : 'text-left';
 
   return (
     <div className="print-only print-container" style={{ fontSize: `${cfg.fontSizePt}pt` }}>
-      <div
-        className={`pb-3 mb-5 ${cfg.headerStyle === 'minimal' ? 'text-left' : 'text-center'}`}
-        style={{
-          borderBottom:
-            cfg.headerStyle === 'minimal'
-              ? `1px solid #cbd5e1`
-              : `${cfg.headerStyle === 'official' ? '2px' : '1px'} solid ${accent}`,
-        }}
-      >
-        <h1 className={cfg.headerStyle === 'compact' ? 'text-lg font-bold' : 'text-xl font-bold'} style={{ color: accent }}>
-          {cfg.headerTitle || courtName}
-        </h1>
-        <p className="text-xs text-slate-600 mt-0.5">{cfg.headerSubtitle || divisionName}</p>
-        {cfg.showAddress && cfg.address && (
-          <p className="text-[11px] text-slate-500 mt-0.5">{cfg.address}</p>
-        )}
-        {cfg.headerNote && (
-          <p className="text-[10.5px] text-slate-500 mt-0.5 italic">{cfg.headerNote}</p>
-        )}
-        <p className="text-sm font-semibold text-slate-900 mt-2">{title}</p>
-        <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
-          Serial No: {serialNo}
-          {cfg.showTimestamp ? ` · Generated: ${formatDateTimeDMY(new Date().toISOString(), timeFormat)}` : ''}
-        </p>
-      </div>
+      {cfg.showHeader && (
+        <div
+          className={`mb-5 ${alignClass}`}
+          style={{
+            borderBottom: headerBorder,
+            backgroundColor: cfg.headerBgColor || undefined,
+            paddingBottom: `${cfg.headerPaddingMm}mm`,
+            paddingTop: cfg.headerBgColor ? `${Math.max(2, cfg.headerPaddingMm)}mm` : undefined,
+            paddingLeft: cfg.headerBgColor ? '4mm' : undefined,
+            paddingRight: cfg.headerBgColor ? '4mm' : undefined,
+          }}
+        >
+          {cfg.headerShowLogo && (
+            <img
+              src={PRINT_LOGO_PATH}
+              alt="Court emblem"
+              className={`h-11 w-11 object-contain mb-1.5 ${
+                cfg.headerAlign === 'center'
+                  ? 'mx-auto'
+                  : cfg.headerAlign === 'right'
+                    ? 'ml-auto'
+                    : ''
+              }`}
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+            />
+          )}
+          <h1
+            className="font-bold leading-tight"
+            style={{
+              color: cfg.headerTextColor,
+              fontSize: `${cfg.headerTitleSizePt}pt`,
+              textTransform: cfg.headerUppercase ? 'uppercase' : 'none',
+            }}
+          >
+            {cfg.headerTitle || courtName}
+          </h1>
+          <p className="text-xs text-slate-600 mt-0.5">{cfg.headerSubtitle || divisionName}</p>
+          {cfg.showAddress && cfg.address && (
+            <p className="text-[11px] text-slate-500 mt-0.5">{cfg.address}</p>
+          )}
+          {cfg.headerNote && (
+            <p className="text-[10.5px] text-slate-500 mt-0.5 italic">{cfg.headerNote}</p>
+          )}
+          {cfg.headerShowDocTitle && (
+            <p className="text-sm font-semibold text-slate-900 mt-2">{title}</p>
+          )}
+          {cfg.headerShowMeta && (
+            <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
+              Serial No: {serialNo}
+              {cfg.showTimestamp ? ` · Generated: ${generated}` : ''}
+            </p>
+          )}
+        </div>
+      )}
+
       <table className="print-table">
         <tbody>
           {fields.map((f) => (
@@ -97,10 +205,31 @@ export const PrintRecordSheet: React.FC<PrintRecordProps> = ({
           ))}
         </tbody>
       </table>
+
       {cfg.showSignatures && (
         <div className="mt-12 flex items-center justify-between text-[10px] text-slate-600">
           <div className="border-t border-slate-400 pt-1 px-8">{cfg.signatureLeft}</div>
           <div className="border-t border-slate-400 pt-1 px-8">{cfg.signatureRight}</div>
+        </div>
+      )}
+
+      {cfg.showFooter && (
+        <div
+          className={`mt-5 ${cfg.footerAlign === 'split' ? 'flex items-center justify-between gap-3' : `space-y-0.5 ${footerTextAlign}`}`}
+          style={{
+            borderTop: footerBorder,
+            backgroundColor: cfg.footerBgColor || undefined,
+            color: cfg.footerTextColor,
+            fontSize: `${cfg.footerFontSizePt}pt`,
+            paddingTop: `${cfg.footerPaddingMm}mm`,
+            paddingBottom: `${cfg.footerBgColor ? Math.max(1, cfg.footerPaddingMm) : 0}mm`,
+            paddingLeft: cfg.footerBgColor ? '4mm' : undefined,
+            paddingRight: cfg.footerBgColor ? '4mm' : undefined,
+          }}
+        >
+          <span>{leftFooter}</span>
+          {cfg.footerCenter && <span>{cfg.footerCenter}</span>}
+          {rightFooter && <span>{rightFooter}</span>}
         </div>
       )}
     </div>
@@ -125,7 +254,6 @@ function isInIframe(): boolean {
 }
 
 function tryNativePrintSync(prepareDom: () => void): boolean {
-  // Ensure React flushes printMode/viewing changes before window.print() runs synchronously.
   flushSync(prepareDom);
 
   let printStarted = false;
@@ -156,6 +284,50 @@ function openStandalonePrintTab(html: string): void {
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
 }
 
+function resolveAbsoluteLogoUrl(): string {
+  try {
+    return new URL(PRINT_LOGO_PATH, window.location.origin).href;
+  } catch {
+    return PRINT_LOGO_PATH;
+  }
+}
+
+function buildFooterHtml(params: {
+  courtName: string;
+  generated: string;
+  cfg: ReturnType<typeof resolvePrintConfig>;
+}): string {
+  const { cfg } = params;
+  const sigHtml = cfg.showSignatures
+    ? `<div class="sig-row"><div>${escapeHtml(cfg.signatureLeft)}</div><div>${escapeHtml(cfg.signatureRight)}</div></div>`
+    : '';
+
+  if (!cfg.showFooter) {
+    return sigHtml;
+  }
+
+  const leftText = cfg.footerLeft || cfg.footerText || `${params.courtName} — CMS-System`;
+  const centerText = cfg.footerCenter;
+  const rightText = cfg.footerRight || (cfg.showTimestamp ? `Printed ${params.generated}` : '');
+
+  const parts =
+    cfg.footerAlign === 'split'
+      ? [
+          `<span>${escapeHtml(leftText)}</span>`,
+          centerText ? `<span>${escapeHtml(centerText)}</span>` : '',
+          `<span>${escapeHtml(rightText)}${cfg.footerShowPageNumber ? `${rightText ? ' · ' : ''}<span class="page-num"></span>` : ''}</span>`,
+        ]
+          .filter(Boolean)
+          .join('')
+      : [leftText, centerText, rightText]
+          .filter(Boolean)
+          .map((t) => `<span>${escapeHtml(t)}</span>`)
+          .join(' · ') +
+        (cfg.footerShowPageNumber ? ' <span class="page-num"></span>' : '');
+
+  return `${sigHtml}<div class="doc-footer">${parts}</div>`;
+}
+
 function wrapPrintDocument(params: {
   title: string;
   courtName: string;
@@ -167,26 +339,56 @@ function wrapPrintDocument(params: {
   footerHtml?: string;
 }): string {
   const { cfg } = params;
-  const accent = PRINT_ACCENT_HEX[cfg.headerColor];
+  const accent = cfg.accentHex;
   const safeTitle = escapeHtml(params.title);
   const safeCourt = escapeHtml(cfg.headerTitle || params.courtName);
   const safeDivision = escapeHtml(cfg.headerSubtitle || params.divisionName);
   const safeAddress = escapeHtml(cfg.address);
   const safeHeaderNote = escapeHtml(cfg.headerNote);
   const safeMeta = escapeHtml(params.meta);
+  const logoUrl = escapeHtml(resolveAbsoluteLogoUrl());
+
   const sheetWidth = params.isLandscape
     ? PAPER_WIDTH_MM[cfg.paperSize].landscape
     : PAPER_WIDTH_MM[cfg.paperSize].portrait;
-  const headerBorder =
-    cfg.headerStyle === 'minimal'
-      ? '1px solid #cbd5e1'
-      : `${cfg.headerStyle === 'official' ? '2px' : '1px'} solid ${accent}`;
-  const headerAlign = cfg.headerStyle === 'minimal' ? 'left' : 'center';
-  const headerPadding = cfg.headerStyle === 'compact' ? '6px' : '10px';
-  const h1Size = cfg.headerStyle === 'compact' ? '14px' : '16px';
+
+  const headerBorderColor = cfg.headerStyle === 'minimal' ? '#cbd5e1' : accent;
+  const headerBorder = resolveBorderCss(cfg.headerBorderStyle, cfg.headerBorderWidthPx, headerBorderColor);
+  const footerBorder = resolveBorderCss(cfg.footerBorderStyle, cfg.footerBorderWidthPx, '#cbd5e1');
+
   const thBg = cfg.headerStyle === 'official' ? accent : '#f1f5f9';
   const thColor = cfg.headerStyle === 'official' ? '#ffffff' : '#0f172a';
   const thBorder = cfg.headerStyle === 'official' ? accent : '#cbd5e1';
+
+  const footerDisplay = cfg.footerAlign === 'split' ? 'flex' : 'block';
+  const footerTextAlign =
+    cfg.footerAlign === 'center'
+      ? 'center'
+      : cfg.footerAlign === 'right'
+        ? 'right'
+        : 'left';
+
+  const pageFooterCss = cfg.footerShowPageNumber
+    ? `
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "Public Sans", "Segoe UI", Arial, sans-serif;
+        font-size: ${Math.max(7, cfg.footerFontSizePt)}pt;
+        color: ${cfg.footerTextColor};
+      }`
+    : '';
+
+  const headerBlockHtml = cfg.showHeader
+    ? `<div class="doc-header">
+        ${cfg.headerShowLogo ? `<img src="${logoUrl}" alt="Court emblem" class="doc-logo" onerror="this.style.display='none'" />` : ''}
+        <h1>${safeCourt}</h1>
+        <p class="division">${safeDivision}</p>
+        ${cfg.showAddress && safeAddress ? `<p class="address">${safeAddress}</p>` : ''}
+        ${safeHeaderNote ? `<p class="header-note">${safeHeaderNote}</p>` : ''}
+        ${cfg.headerShowDocTitle ? `<p class="title">${safeTitle}</p>` : ''}
+        ${cfg.headerShowMeta && safeMeta ? `<p class="meta">${safeMeta}</p>` : ''}
+      </div>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -195,7 +397,11 @@ function wrapPrintDocument(params: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${safeTitle}</title>
   <style>
-    @page { size: ${cfg.paperSize} ${params.isLandscape ? 'landscape' : 'portrait'}; margin: ${cfg.marginMm}mm; }
+    @page {
+      size: ${cfg.paperSize} ${params.isLandscape ? 'landscape' : 'portrait'};
+      margin: ${cfg.marginMm}mm;
+      ${cfg.footerShowPageNumber && !cfg.footerRepeatOnPages ? pageFooterCss : ''}
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
@@ -241,16 +447,27 @@ function wrapPrintDocument(params: {
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
     }
     .doc-header {
-      text-align: ${headerAlign};
+      text-align: ${cfg.headerAlign};
       border-bottom: ${headerBorder};
-      padding-bottom: ${headerPadding};
+      background: ${cfg.headerBgColor || 'transparent'};
+      padding-bottom: ${cfg.headerPaddingMm}mm;
+      ${cfg.headerBgColor ? `padding-top: ${Math.max(2, cfg.headerPaddingMm)}mm; padding-left: 4mm; padding-right: 4mm;` : ''}
       margin-bottom: 12px;
+    }
+    .doc-logo {
+      height: 44px;
+      width: 44px;
+      object-fit: contain;
+      display: inline-block;
+      margin-bottom: 6px;
     }
     .doc-header h1 {
       margin: 0;
-      font-size: ${h1Size};
+      font-size: ${cfg.headerTitleSizePt}pt;
       font-weight: 700;
-      color: ${accent};
+      color: ${cfg.headerTextColor};
+      text-transform: ${cfg.headerUppercase ? 'uppercase' : 'none'};
+      line-height: 1.25;
     }
     .doc-header .division {
       margin: 2px 0 0;
@@ -326,11 +543,21 @@ function wrapPrintDocument(params: {
     }
     .doc-footer {
       margin-top: 14px;
-      display: flex;
+      display: ${footerDisplay};
       justify-content: space-between;
+      align-items: center;
       gap: 12px;
-      font-size: 0.8em;
-      color: #64748b;
+      text-align: ${footerTextAlign};
+      border-top: ${footerBorder};
+      background: ${cfg.footerBgColor || 'transparent'};
+      padding-top: ${cfg.footerPaddingMm}mm;
+      ${cfg.footerBgColor ? `padding-bottom: ${Math.max(1, cfg.footerPaddingMm)}mm; padding-left: 4mm; padding-right: 4mm;` : ''}
+      font-size: ${cfg.footerFontSizePt}pt;
+      color: ${cfg.footerTextColor};
+    }
+    .page-num:empty::after {
+      content: "Page 1";
+      opacity: 0.85;
     }
     @media print {
       html, body { background: #ffffff; }
@@ -342,6 +569,23 @@ function wrapPrintDocument(params: {
         border: 0;
         box-shadow: none;
       }
+      .page-num:empty::after {
+        content: "";
+      }
+      ${
+        cfg.footerRepeatOnPages && cfg.showFooter
+          ? `.doc-footer {
+              position: fixed;
+              left: 0;
+              right: 0;
+              bottom: 0;
+              background: ${cfg.footerBgColor || '#ffffff'};
+            }
+            .sheet {
+              padding-bottom: ${Math.max(12, cfg.footerPaddingMm + 10)}mm;
+            }`
+          : ''
+      }
     }
   </style>
 </head>
@@ -351,14 +595,7 @@ function wrapPrintDocument(params: {
     <button type="button" onclick="window.print()">Print ${cfg.paperSize}</button>
   </div>
   <div class="sheet">
-    <div class="doc-header">
-      <h1>${safeCourt}</h1>
-      <p class="division">${safeDivision}</p>
-      ${cfg.showAddress && safeAddress ? `<p class="address">${safeAddress}</p>` : ''}
-      ${safeHeaderNote ? `<p class="header-note">${safeHeaderNote}</p>` : ''}
-      <p class="title">${safeTitle}</p>
-      <p class="meta">${safeMeta}</p>
-    </div>
+    ${headerBlockHtml}
     ${params.bodyHtml}
     ${params.footerHtml || ''}
   </div>
@@ -411,12 +648,6 @@ export function triggerPrintTable(opts: PrintableTableOptions): void {
   if (cfg.showTimestamp) metaParts.push(`Generated: ${generated}`);
   metaParts.push(`Showing ${opts.rows.length} of ${opts.totalCount} record(s)`);
 
-  const footerLabel = cfg.footerText || `${opts.courtName} — CMS-System`;
-  const sigHtml = cfg.showSignatures
-    ? `<div class="sig-row"><div>${escapeHtml(cfg.signatureLeft)}</div><div>${escapeHtml(cfg.signatureRight)}</div></div>`
-    : '';
-  const footHtml = `<div class="doc-footer"><span>${escapeHtml(footerLabel)}</span><span>${cfg.showTimestamp ? `Printed ${escapeHtml(generated)}` : ''}</span></div>`;
-
   const html = wrapPrintDocument({
     title: opts.title,
     courtName: opts.courtName,
@@ -425,7 +656,7 @@ export function triggerPrintTable(opts: PrintableTableOptions): void {
     isLandscape,
     cfg,
     bodyHtml: `<table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table>`,
-    footerHtml: `${sigHtml}${footHtml}`,
+    footerHtml: buildFooterHtml({ courtName: opts.courtName, generated, cfg }),
   });
   openStandalonePrintTab(html);
 }
@@ -458,7 +689,6 @@ export function triggerPrintRecord(opts: PrintableRecordOptions): void {
 
   const metaParts = [`Serial No: ${opts.serialNo}`];
   if (cfg.showTimestamp) metaParts.push(`Generated: ${generated}`);
-  const footerLabel = cfg.footerText || `${opts.courtName} — CMS-System`;
 
   const html = wrapPrintDocument({
     title: opts.title,
@@ -468,13 +698,7 @@ export function triggerPrintRecord(opts: PrintableRecordOptions): void {
     isLandscape,
     cfg,
     bodyHtml: `<table><tbody>${rowsHtml}</tbody></table>`,
-    footerHtml: `${
-      cfg.showSignatures
-        ? `<div class="sig-row"><div>${escapeHtml(cfg.signatureLeft)}</div><div>${escapeHtml(cfg.signatureRight)}</div></div>`
-        : ''
-    }<div class="doc-footer"><span>${escapeHtml(footerLabel)}</span><span>${cfg.showTimestamp ? `Printed ${escapeHtml(generated)}` : ''}</span></div>`,
+    footerHtml: buildFooterHtml({ courtName: opts.courtName, generated, cfg }),
   });
   openStandalonePrintTab(html);
 }
-
-

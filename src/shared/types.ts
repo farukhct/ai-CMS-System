@@ -113,6 +113,9 @@ export type PrintPaperSize = 'A4' | 'Legal' | 'Letter';
 export type PrintOrientation = 'auto' | 'portrait' | 'landscape';
 export type PrintHeaderStyle = 'official' | 'compact' | 'minimal';
 export type PrintHeaderColor = 'navy' | 'cobalt' | 'slate' | 'black';
+export type PrintTextAlign = 'left' | 'center' | 'right';
+export type PrintFooterAlign = 'split' | 'left' | 'center' | 'right';
+export type PrintBorderStyle = 'none' | 'solid' | 'double' | 'dashed';
 
 export interface AppSettings {
   courtName: string;
@@ -132,16 +135,43 @@ export interface AppSettings {
   printFontSizePt: number;
   printHeaderStyle: PrintHeaderStyle;
   printHeaderColor: PrintHeaderColor;
+  // Print Header full controls
+  printShowHeader: boolean;
   printHeaderTitle: string;
   printHeaderSubtitle: string;
   printHeaderNote: string;
+  printHeaderAlign: PrintTextAlign;
+  printHeaderTitleSizePt: number;
+  printHeaderUppercase: boolean;
+  printHeaderBorderStyle: PrintBorderStyle;
+  printHeaderBorderWidthPx: number;
+  printHeaderBgColor: string;
+  printHeaderTextColor: string;
+  printHeaderPaddingMm: number;
+  printHeaderShowLogo: boolean;
+  printHeaderShowDocTitle: boolean;
+  printHeaderShowMeta: boolean;
   printShowAddress: boolean;
   printShowTimestamp: boolean;
   printShowSignatures: boolean;
   printShowRowStriping: boolean;
   printSignatureLeft: string;
   printSignatureRight: string;
+  // Print Footer full controls
+  printShowFooter: boolean;
   printFooterText: string;
+  printFooterLeft: string;
+  printFooterCenter: string;
+  printFooterRight: string;
+  printFooterAlign: PrintFooterAlign;
+  printFooterFontSizePt: number;
+  printFooterBorderStyle: PrintBorderStyle;
+  printFooterBorderWidthPx: number;
+  printFooterBgColor: string;
+  printFooterTextColor: string;
+  printFooterPaddingMm: number;
+  printFooterShowPageNumber: boolean;
+  printFooterRepeatOnPages: boolean;
 }
 
 export type AutoBackupFrequency = 'hourly' | 'daily' | 'weekly';
